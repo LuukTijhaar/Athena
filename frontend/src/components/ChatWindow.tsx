@@ -374,7 +374,7 @@ export default function ChatWindow() {
     const title = activeId ? (conversations.find((c) => c.id === activeId)?.title ?? "gesprek") : "gesprek";
     const lines = messages
       .filter((m) => m.role === "user" || m.role === "assistant")
-      .map((m) => `**${m.role === "user" ? "Jij" : "bind AI"}**\n\n${m.content}`)
+      .map((m) => `**${m.role === "user" ? "Jij" : "baind AI"}**\n\n${m.content}`)
       .join("\n\n---\n\n");
     const blob = new Blob([`# ${title}\n\n${lines}`], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);

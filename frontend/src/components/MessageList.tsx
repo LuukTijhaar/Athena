@@ -238,7 +238,7 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
     return (
       <div className={s.list} ref={listRef} onScroll={handleScroll}>
         <div className={s.empty}>
-          <span className={s.emptyTitle}>bind AI</span>
+          <span className={s.emptyTitle}>baind AI</span>
           <span>Stel een vraag of zoek in de kennisbank.</span>
         </div>
       </div>
@@ -279,7 +279,7 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
                 {msg.replyTo && (
                   <div className={`${s.replyQuote} ${isUser ? s.replyQuoteUser : s.replyQuoteAssistant}`}>
                     <span className={s.replyQuoteLabel}>
-                      {msg.replyTo.role === "user" ? "Jij" : "bind AI"}
+                      {msg.replyTo.role === "user" ? "Jij" : "baind AI"}
                     </span>
                     <span className={s.replyQuoteText}>{truncate(msg.replyTo.content)}</span>
                   </div>

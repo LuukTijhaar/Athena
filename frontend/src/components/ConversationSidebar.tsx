@@ -86,7 +86,7 @@ export default function ConversationSidebar({
   return (
     <aside className={s.sidebar}>
       <div className={s.logo}>
-        <span className={s.logoBind}>bind</span>
+        <span className={s.logoBind}>baind</span>
         <span className={s.logoAi}>AI</span>
       </div>
 

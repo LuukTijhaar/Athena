@@ -68,9 +68,9 @@ export default function OnboardingChat({ getToken, userName, onComplete }: Props
     if (initDone.current) return;
     initDone.current = true;
     setTimeout(() => addBot(
-      `Hoi bindiaan! Welkom bij **bind AI** — de interne AI-omgeving van bind.\n\n` +
+      `Hoi bainder! Welkom bij **baind AI** — de interne AI-omgeving van baind.\n\n` +
       `Ik stel je een paar korte vragen zodat ik je beter kan helpen. Dit duurt minder dan een minuut.\n\n` +
-      `🔒 **Privacy:** De informatie die je invult wordt opgeslagen in bind's eigen database en als context meegestuurd naar AI-providers. ` +
+      `🔒 **Privacy:** De informatie die je invult wordt opgeslagen in baind's eigen database en als context meegestuurd naar AI-providers. ` +
       `Deze gegevens worden **niet gebruikt door AI-providers** voor het trainen of verbeteren van hun modellen.`
     ), 300);
     setTimeout(() => setStep("name"), 1200);
@@ -80,7 +80,7 @@ export default function OnboardingChat({ getToken, userName, onComplete }: Props
     if (step === "name") {
       setTimeout(() => addBot("Hoe wil je dat ik je noem?"), 400);
     } else if (step === "field") {
-      setTimeout(() => addBot("Wat is je vakgebied of rol bij bind?"), 400);
+      setTimeout(() => addBot("Wat is je vakgebied of rol bij baind?"), 400);
     } else if (step === "preferences") {
       setTimeout(() => addBot("Hoe wil je dat ik antwoord geef?"), 400);
     } else if (step === "style") {
@@ -144,7 +144,7 @@ export default function OnboardingChat({ getToken, userName, onComplete }: Props
           <div key={i} className={`${s.row} ${b.role === "user" ? s.rowUser : s.rowBot}`}>
             {b.text === "__TOUR__" ? (
               <div className={s.tourCard}>
-                <div className={s.tourTitle}>Dit kun je met bind AI</div>
+                <div className={s.tourTitle}>Dit kun je met baind AI</div>
                 {TOUR_ITEMS.map((item) => (
                   <div key={item.title} className={s.tourItem}>
                     <span className={s.tourIcon}>{item.icon}</span>

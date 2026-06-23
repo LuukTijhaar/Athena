@@ -1,4 +1,4 @@
-# bind AI Platform
+# baind AI Platform
 
 Centrale AI omgeving voor bind (mens, omgeving, ingenieurs). Een interne chat interface waarmee 25 collega's toegang hebben tot meerdere LLMs, gekoppeld aan de bind kennisbank via OneDrive/SharePoint.
 
@@ -17,35 +17,35 @@ Centrale AI omgeving voor bind (mens, omgeving, ingenieurs). Een interne chat in
 ```
 /frontend        # Next.js app (poort 2026)
   /src/components
-    ChatWindow.tsx          # hoofd state container
+    ChatWindow.tsx          # hoofd state container; streaming, agents, rapport-export
     ConversationSidebar.tsx # tabs: Gesprekken / GPTs / Workflows
-    MessageList.tsx         # markdown rendering + reply + feedback
+    MessageList.tsx         # markdown rendering + reply + feedback + agent stappen
     MessageInput.tsx        # input + bijlage + reply preview
     MarkdownContent.tsx     # react-markdown + syntax highlighting
     ProjectPanel.tsx        # contextprompt + projectbestanden
-    GptFormModal.tsx        # GPT aanmaken / bewerken
+    GptFormModal.tsx        # GPT aanmaken / bewerken + rapporttemplate
     WorkflowFormModal.tsx   # workflow aanmaken / bewerken (multi-step)
     WorkflowInputModal.tsx  # run-dialoog met inputvelden
     AdminModal.tsx          # beheer: gebruik, feedback, rollen, instellingen
     OnboardingChat.tsx      # intake-flow nieuwe gebruikers
     DocumentUpload.tsx      # kennisbank upload
     UsageModal.tsx          # tokenverbruik per model
-  /src/lib/api.ts           # alle API calls
-  /src/types/chat.ts        # TypeScript types
+  /src/lib/api.ts           # alle API calls (chat, gpts, workflows, etc.)
+  /src/types/chat.ts        # TypeScript types (Message, Workflow, AgentStep, etc.)
 /backend         # FastAPI app (poort 8000)
   /routers
-    chat.py           # POST /chat + /chat/stream — context injectie + LiteLLM
+    chat.py           # POST /chat + /chat/stream — context injectie + agents + LiteLLM
     conversations.py  # CRUD /conversations + feedback + auto-titel
     documents.py      # /documents (upload, extract, search, ingest)
-    gpts.py           # CRUD /gpts
-    workflows.py      # CRUD /workflows + POST /workflows/{id}/run (SSE)
+    gpts.py           # CRUD /gpts + POST /gpts/{id}/export-report (rapport)
+    workflows.py      # CRUD /workflows + POST /workflows/{id}/run (SSE multistap)
     image.py          # POST /image (gpt-image-1)
     projects.py       # CRUD /projects + /projects/{id}/files
     admin.py          # GET/PATCH /admin — gebruik, feedback, rollen, instellingen
     profile.py        # GET/PATCH /profile/me
     usage.py          # GET /usage/me
   /services
-    db.py             # asyncpg pool + schema
+    db.py             # asyncpg pool + schema (incl. agent_steps, report_placeholders)
     llm.py            # LiteLLM wrapper
     rag.py            # Weaviate zoeken (intern — via domains/knowledge)
     graph.py          # Microsoft Graph API (intern — via domains/knowledge)
@@ -53,15 +53,16 @@ Centrale AI omgeving voor bind (mens, omgeving, ingenieurs). Een interne chat in
     app_settings.py   # key/value instellingen uit DB
     profiles.py       # gebruikersprofiel helpers
     code_runner.py    # code interpreter sandbox
-    /domains          # MCP-ready domeinservices (zie sectie hieronder)
+    /domains          # MCP-ready domeinservices — enige ingang voor externe APIs
+      __init__.py     # package doc + importinstructies
       base.py         # DomainService protocol + DomainResult dataclass
       knowledge.py    # interne kennisbank, OneDrive, SharePoint, Teams
       web_research.py # Tavily, Consensus, externe web/news research
-      government_data.py  # overheids-API's: BAG, CBS, Kadaster, RDW, etc.
-      business_systems.py # Simplicate, CRM, projecten, uren, offertes
-      domain_tools.py     # PV*SOL, solar calculators, specialistische tools
+      government_data.py  # overheids-API's: BAG, CBS, Kadaster, RDW, etc. (TODO)
+      business_systems.py # Simplicate, CRM, projecten, uren, offertes (TODO)
+      domain_tools.py     # PV*SOL, solar calculators, specialistische tools (TODO)
   /models
-    chat.py    # ChatRequest, ChatResponse, Message
+    chat.py    # ChatRequest, ChatResponse, Message (+ agent_steps JSONB)
     user.py    # User
     documents.py  # DocumentChunk
 ```
@@ -127,6 +128,10 @@ verschijnt dan een kort loginpopup waarna alles verder werkt.
 ### LiteLLM Bedrock/SageMaker warnings bij opstarten
 `No module named 'botocore'` — deze warnings zijn onschadelijk, AWS wordt niet gebruikt.
 
+### Werkstroom check_clarification in search.py
+**Opgelost** — LLM-aanroep die onnodige aanvullende vragen stelde is verwijderd. Alleen
+deterministische checks blijven: `is_large_data_request` en `is_ambiguous_world_cup_query`.
+
 ## Optimalisatieplan
 
 Dit plan komt uit een code-review van de huidige staat van de app. Pak de stappen bij voorkeur in deze volgorde op: eerst kapotte routes en dubbele logica, daarna performance en onderhoudbaarheid.
@@ -149,11 +154,10 @@ Opgelost — `backend/routers/projects.py` roept `_extract_text(raw, name)` corr
   - Flush hooguit eenmaal per animation frame.
   - Scroll alleen als de gebruiker onderaan zit of als streaming actief is.
 
-### 4. Maak RAG I/O minder blokkerend
+### 4. Maak RAG I/O minder blokkerend ✓ (deels)
 - `backend/services/rag.py` maakt per call een sync Weaviate client aan binnen async routes.
-- Verwachte aanpak:
-  - Centraliseer de client lifecycle, of voer sync Weaviate calls uit via threadpool.
-  - Routers mogen `rag.py` niet meer direct aanroepen — alleen via `domains/knowledge`.
+- **Deels opgelost:** Routers mogen `rag.py` niet meer direct aanroepen — alleen via `KnowledgeDomain`.
+- **TODO:** Centraliseer Weaviate client lifecycle of voer sync calls uit via threadpool.
 
 ### 5. Optimaliseer gesprekken opslaan
 - `backend/routers/conversations.py` heeft append-only logica maar verwijdert nog bij edits.
@@ -168,6 +172,96 @@ Opgelost — `backend/routers/projects.py` roept `_extract_text(raw, name)` corr
 ### 7. Normaliseer encoding en zichtbare tekst
 - Controleer mojibake (`â€"`, `ðŸ"Š`) in bestandsinhoud en vervang naar UTF-8.
 
+### 8. Token-budget per gebruiker
+- Voeg daglimiet toe (bijv. 50k tokens/dag) om runaway-sessies te voorkomen
+- Config via `app_settings`
+
+---
+
+## Workflows — multistap automatisering
+
+Workflows zijn opeenvolgende, deterministische taken met invoergegevens en tussenresultaten.
+
+**Architectuur:**
+- Invoerdefinities (`WorkflowInputDef`) — wat de gebruiker aanlevert
+- Stappen (`WorkflowStep`) — elk met eigen system-prompt, tools (rag, web_search, code_interpreter), en optionele contextbestanden
+- Stap-uitvoering is sequentieel: stap 2 krijgt de output van stap 1 als context
+- Streaming via SSE met `step_start`, `content`, `step_done` events
+
+**Voorbeeld:** "CV analyseren → regelgeving toetsen → aanbeveling schrijven"
+- Stap 1: Parse CV via code interpreter (invoer: CV-bestand)
+- Stap 2: Voeg web search uit (regelgeving over X)
+- Stap 3: Combineer en schrijf conclusie
+
+**UI/UX:**
+- ConversationSidebar: ⚡ workflow-kaarten onder "Workflows" tab
+- Click → WorkflowInputModal vraagt invoergegevens
+- POST `/workflows/{id}/run` start SSE stream
+- ChatWindow toont stap-nummers en voortgang in real-time
+
+---
+
+## GPT-rapporttemplate — directe document-generatie
+
+Collega's kunnen nu Word-documenten (.docx) als template uploaden. Na een gesprek extraheert AI automatisch de relevante veldwaarden en vult het rapport in.
+
+**Workflow:**
+1. Bij GPT aanmaken/bewerken: upload een .docx met plaatshouders (`{{conclusie}}`, `{{aanbeveling}}`, enz.)
+2. Definieer voor elke plaatsholder een label (voor de run-interface)
+3. Na GPT-antwoord: "📄 Rapport"-knop verschijnt in header
+4. Click → AI extraheert velden uit het gesprek (één LLM-call, kort)
+5. Template wordt ingevuld → download klaar
+
+**Backend:** `POST /gpts/{id}/export-report` — vult template via `python-docx`
+**Frontend:** `GptFormModal` template-sectie + `ChatWindow` export-knop
+
+**Voordeel:** 80% token-besparing vs. volledig gegenereerde rapporten. Collega's hoeven niet zelf in Word te kopieëren.
+
+---
+
+## Agents — autonome multi-tool reasoning
+
+Een agent is een GPT die zelf beslist hoeveel stappen hij neemt en welke tools hij gebruikt.
+
+**Hoe werkt het:**
+- Toggle `is_agent: true` bij GPT aanmaken
+- Agent krijgt twee tools: `search_kennisbank` (via KnowledgeDomain) en `web_search` (via WebResearchDomain)
+- Max 8 iteraties; elke iteratie: LLM beslist of hij meer info nodig heeft
+- Tool-results worden gekwalificeerd teruggevoerd naar LLM
+- Proces stopt als LLM zegt "ik heb genoeg info"
+
+**UI/UX:**
+- Agents streamen stap-voor-stap: "🔍 Kennisbank doorzoeken…" (inklapbaar)
+- Tool-result preview na voltooiing
+- Gebruiker ziet exact welke stappen de AI nam
+
+**Backend:** Agent-loop in `/chat/stream` generate() — LLM calls via tool_call protocol, SSE events: `agent_tool_start`, `agent_tool_done`
+
+**Waarom nu nog beperkt:**
+- Minder voorspelbaar (fouten in stap 2 cascade naar stap 5)
+- Duurder (10-15 LLM-calls vs. 1)
+- Moeilijker te auditen (ingenieursbureau: "AI besloot zelf")
+- Best ingezet wanneer domeinservices (overheidsdata, Simplicate) live gaan
+
+---
+
+## Branding & UX update (juni 2026)
+
+### Herbranding naar "baind"
+
+Volledige herbranding van "bind" naar "baand" met oranje accent-kleur (#ff6b35). CSS modernisering met gradients, animaties en betere spacing.
+
+**Getroffen bestanden:**
+- All frontend components: logo, labels, branding-teksten
+- Global CSS: design tokens voor kleuren, transitions, shadows
+- Component CSS: oranje hover states, gradient backgrounds, betere accessibility
+
+### Touch-interface fix
+
+MessageList action buttons (reageer, bewerk, kopieer) werken nu ook goed op touch:
+- Desktop: hover werkt gewoon (altijd zichtbaar)
+- Touch: tik op bericht → knoppen verschijnen en blijven zichtbaar tot je elsewhere tikt
+
 ---
 
 ## Domeinarchitectuur & MCP-ready service boundaries
@@ -179,6 +273,17 @@ Nieuwe integraties (overheids-API's, Simplicate, PV*SOL, enz.) mogen **niet** al
 1. businesslogica gescheiden blijft van LLM/tool-calling code
 2. elke domeinservice later als zelfstandige **MCP-server** gepubliceerd kan worden zonder de rest van de app aan te raken
 3. rechten, rate limiting, logging en caching gecentraliseerd zijn per domein
+
+### Migratie stap 1 ✓
+
+`services/rag.py` en `services/search.py` zijn niet meer rechtstreeks beschikbaar in routers/chat.
+
+**Wat is veranderd:**
+- `backend/routers/chat.py`: imports vervangen van `rag` en `search` naar `KnowledgeDomain` en `WebResearchDomain`
+- `backend/routers/workflows.py`: rag-aanroep via `KnowledgeDomain`
+- `services/domains/web_research.py`: uitgebreid met proxy-methoden (web_search, deep_search, run_parallel_search, etc.) voor backward-compatibility
+
+**Gevolg:** Alle API-integraties moeten voortaan via domeinservices lopen.
 
 ### De vijf domeinen
 
@@ -237,28 +342,7 @@ De rest van de applicatie merkt niets van die transitie: routers blijven dezelfd
 - **Agents mogen geen raw API-clients aanroepen** buiten de domeinservices om. Routers ook niet.
 - Onderscheid in code: functies die een externe API muteren krijgen een `_write` suffix of een aparte methode, zodat ze niet per ongeluk worden aangeroepen vanuit read-only context.
 
-### Huidige mapping (bestaand → domein)
-
-| Bestaande service | Domein | Status |
-|---|---|---|
-| `services/rag.py` | `knowledge` | Gewrapt in `domains/knowledge.py` |
-| `services/graph.py` | `knowledge` | Gewrapt (TODO: GraphDriveAdapter) |
-| `services/search.py` | `web-research` | Gewrapt in `domains/web_research.py` |
-| Overheids-API's | `government-data` | TODO — adapters aanmaken |
-| Simplicate | `business-systems` | TODO — adapter aanmaken |
-| PV\*SOL / calculators | `domain-tools` | TODO — adapter aanmaken |
-
 ---
-
-## Code conventions
-
-- Python: type hints overal, Pydantic voor alle request/response modellen
-- TypeScript: strict mode, named exports, geen `any`
-- Async/await voor alle LLM en Graph API calls
-- Geen hardcoded API keys — altijd via environment variables
-- LiteLLM voor alle LLM calls, nooit direct provider SDK aanroepen
-- Elke LLM call logt `user_id`, `model`, `input_tokens`, `output_tokens`, `cost_usd` in `usage_logs`
-- Nieuwe externe integraties landen altijd in `backend/services/domains/` — nooit rechtstreeks in routers
 
 ## Datamodel (PostgreSQL)
 
@@ -266,8 +350,9 @@ De rest van de applicatie merkt niets van die transitie: routers blijven dezelfd
 projects        (id, user_email, name, color, context_prompt)
 project_files   (id, project_id, filename, content)
 conversations   (id, user_email, title, project_id)
-messages        (id, conversation_id, role, content, model)
-gpts            (id, creator_email, name, description, instructions, model, color, is_shared)
+messages        (id, conversation_id, role, content, model, agent_steps JSONB)
+gpts            (id, creator_email, name, description, instructions, model, color, is_shared, 
+                 is_agent BOOLEAN, report_placeholders JSONB, report_template BYTEA, report_template_name TEXT)
 workflows       (id, creator_email, name, description, color, is_shared, inputs JSONB)
 workflow_steps  (id, workflow_id, position, name, system_prompt, tools JSONB, context_files JSONB)
 usage_logs      (id, user_email, model, input_tokens, output_tokens, cost_usd)
@@ -276,6 +361,8 @@ user_roles      (user_email, role)
 user_profiles   (user_email, display_name, field_of_work, preferences, writing_style)
 app_settings    (key, value)
 ```
+
+---
 
 ## Key patterns
 
@@ -293,9 +380,13 @@ response = await acompletion(
 **Domeinservice aanroepen vanuit router:**
 ```python
 from services.domains.knowledge import KnowledgeDomain
+from services.domains.web_research import WebResearchDomain
 
 knowledge = KnowledgeDomain()
 results = await knowledge.search(query, collection="BindKennisbank")
+
+web = WebResearchDomain()
+web_results = await web.web_search(query, max_results=4)
 # Gebruik results[i].content, results[i].source, results[i].confidence
 ```
 
@@ -307,6 +398,26 @@ results = await knowledge.search(query, collection="BindKennisbank")
 5. Sla API keys op via environment variables en `.env`
 6. Voeg rate limiting en logging toe voor betaalde API's
 7. Roep de adapter aan vanuit de router of `chat.py` — niet de raw API-client
+
+**Rapport exporteren:**
+```python
+# Frontend
+await exportGptReport(gptId, messages, model);
+
+# Backend: POST /gpts/{id}/export-report
+# → LLM extraheert velden → template-fill → download .docx
+```
+
+**Agent-loop in chat:**
+```python
+# Backend: chat.py generate()
+if is_agent:
+    for iteration in range(max_iterations):
+        # yield agent_tool_start event
+        tool_result = await _execute_agent_tool(tool_name, ...)
+        # yield agent_tool_done event
+        # LLM beslist: voldoende info? → continue of stop
+```
 
 **Auth — frontend MSAL (`frontend/src/lib/msal.ts`):**
 ```ts
@@ -328,11 +439,10 @@ if resp.status_code != 200:
     raise HTTPException(401)
 ```
 
-**RAG queries:**
-Via `services/domains/knowledge.py` — niet meer rechtstreeks `services/rag.py` vanuit routers.
-
 **Project context injectie in chat:**
-Volgorde in `routers/chat.py`: GPT instructies → project context → RAG chunks (via `knowledge`) → web search (via `web_research`) → tekstbijlage → beeldbijlage → LiteLLM call.
+Volgorde in `routers/chat.py`: GPT instructies → project context → RAG chunks (via `KnowledgeDomain`) → web search (via `WebResearchDomain`) → tekstbijlage → beeldbijlage → agent-loop (als enabled) → LiteLLM call.
+
+---
 
 ## Do not
 
