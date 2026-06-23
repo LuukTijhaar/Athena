@@ -14,6 +14,8 @@ SUPPORTED_TYPES = {
     "text/markdown": "md",
     "application/pdf": "pdf",
 }
+SUPPORTED_EXTENSIONS = (".txt", ".md", ".pdf", ".xlsx", ".csv")
+MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
 
 
 def _chunk_text(text: str, size: int = 800, overlap: int = 100) -> list[str]:
@@ -57,6 +59,13 @@ def _extract_text(content: bytes, filename: str) -> str:
     return content.decode("utf-8", errors="ignore")
 
 
+def _validate_document_file(name: str, content: bytes) -> None:
+    if not name.lower().endswith(SUPPORTED_EXTENSIONS):
+        raise HTTPException(status_code=415, detail="Gebruik txt, md, pdf, xlsx of csv.")
+    if len(content) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(status_code=413, detail="Bestand te groot (max 10 MB).")
+
+
 @router.post("/upload", response_model=UploadResponse)
 async def upload_document(
     file: UploadFile,
@@ -64,12 +73,8 @@ async def upload_document(
     user: User = Depends(get_current_user),
 ) -> UploadResponse:
     name = file.filename or "onbekend"
-    if not name.endswith((".txt", ".md", ".pdf", ".xlsx", ".csv")):
-        raise HTTPException(status_code=415, detail="Gebruik txt, md, pdf, xlsx of csv.")
-
     content = await file.read()
-    if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Bestand te groot (max 10 MB).")
+    _validate_document_file(name, content)
 
     text = _extract_text(content, name)
     raw_chunks = _chunk_text(text)
@@ -89,11 +94,8 @@ async def extract_document(
     user: User = Depends(get_current_user),
 ) -> dict:
     name = file.filename or "document"
-    if not name.endswith((".txt", ".md", ".pdf", ".xlsx", ".csv")):
-        raise HTTPException(status_code=415, detail="Gebruik txt, md, pdf, xlsx of csv.")
     content = await file.read()
-    if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Bestand te groot (max 10 MB).")
+    _validate_document_file(name, content)
     text = _extract_text(content, name)
     return {"filename": name, "text": text[:30000]}
 

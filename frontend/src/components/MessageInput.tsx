@@ -12,6 +12,8 @@ interface Props {
   replyingTo: Message | null;
   onCancelReply: () => void;
   disabled: boolean;
+  prefill?: string | null;
+  onPrefillConsumed?: () => void;
 }
 
 const SendIcon = () => (
@@ -29,7 +31,7 @@ const ClipIcon = () => (
 
 export default function MessageInput({
   onSend, onAttach, attachment, onRemoveAttachment,
-  replyingTo, onCancelReply, disabled,
+  replyingTo, onCancelReply, disabled, prefill, onPrefillConsumed,
 }: Props) {
   const [value, setValue] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -38,6 +40,15 @@ export default function MessageInput({
   useEffect(() => {
     if (replyingTo) textareaRef.current?.focus();
   }, [replyingTo]);
+
+  useEffect(() => {
+    if (prefill) {
+      setValue(prefill);
+      onPrefillConsumed?.();
+      setTimeout(() => textareaRef.current?.focus(), 0);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
 
   const submit = () => {
     const trimmed = value.trim();
@@ -50,6 +61,20 @@ export default function MessageInput({
     const file = e.target.files?.[0];
     if (file) onAttach(file);
     e.target.value = "";
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const imageItem = Array.from(e.clipboardData.items).find((item) =>
+      item.type.startsWith("image/"),
+    );
+    if (imageItem) {
+      const blob = imageItem.getAsFile();
+      if (blob) {
+        e.preventDefault();
+        const ext = imageItem.type.split("/")[1] ?? "png";
+        onAttach(new File([blob], `screenshot.${ext}`, { type: imageItem.type }));
+      }
+    }
   };
 
   const replyLabel = replyingTo?.role === "user" ? "Jij" : "bind AI";
@@ -102,6 +127,7 @@ export default function MessageInput({
           className={s.textarea}
           value={value}
           onChange={(e) => setValue(e.target.value)}
+          onPaste={handlePaste}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

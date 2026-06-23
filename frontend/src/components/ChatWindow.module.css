@@ -11,6 +11,7 @@
   height: 100vh;
   background: #f8fafc;
   min-width: 0;
+  position: relative;
 }
 
 .header {
@@ -118,6 +119,13 @@
   font-weight: 600;
 }
 
+.codeInterpreterActive {
+  background: #f0fdf4;
+  border-color: #16a34a;
+  color: #16a34a;
+  font-weight: 600;
+}
+
 .deepSearchActive {
   background: #eff6ff;
   border-color: #2563eb;
@@ -142,6 +150,38 @@
   color: #0ea5e9;
 }
 
+.dropOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(37, 99, 235, 0.08);
+  border: 2.5px dashed #2563eb;
+  border-radius: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.dropBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  background: #fff;
+  border: 2px solid #2563eb;
+  border-radius: 16px;
+  padding: 2rem 3rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #2563eb;
+  box-shadow: 0 4px 24px rgb(37 99 235 / 0.12);
+}
+
+.dropIcon {
+  font-size: 2.5rem;
+}
+
 .error {
   margin: 0;
   padding: 0.5rem 1.25rem;
@@ -149,4 +189,79 @@
   color: #dc2626;
   background: #fef2f2;
   border-top: 1px solid #fecaca;
+}
+
+/* Sidebar wrapper — desktop: static, mobile: slide-in overlay */
+.sidebarWrapper {
+  flex-shrink: 0;
+}
+
+.sidebarOverlay {
+  display: none;
+}
+
+.hamburger {
+  display: none;
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  color: #475569;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.hamburger:hover { color: #0f172a; }
+
+@media (max-width: 768px) {
+  .hamburger {
+    display: flex;
+    align-items: center;
+  }
+
+  .sidebarWrapper {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+
+  .sidebarWrapperOpen {
+    transform: translateX(0);
+  }
+
+  .sidebarOverlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    z-index: 99;
+  }
+
+  .headerTitle {
+    max-width: 180px !important;
+  }
+
+  /* Verberg labels op kleine schermen */
+  .select {
+    max-width: 110px;
+    font-size: 0.78rem;
+  }
+
+  .controls {
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Verberg minder kritieke knoppen op mobiel */
+  .usageBtn {
+    font-size: 0.75rem;
+    padding: 0.3rem 0.5rem;
+  }
 }

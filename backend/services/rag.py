@@ -1,4 +1,5 @@
 import weaviate
+from starlette.concurrency import run_in_threadpool
 from weaviate.classes.query import MetadataQuery
 
 from config import settings
@@ -13,7 +14,7 @@ def _get_client() -> weaviate.WeaviateClient:
     )
 
 
-async def search(query: str, collection: str, limit: int = 5) -> list[DocumentChunk]:
+def _search_sync(query: str, collection: str, limit: int) -> list[DocumentChunk]:
     with _get_client() as client:
         col = client.collections.get(collection)
         result = col.query.near_text(
@@ -30,17 +31,25 @@ async def search(query: str, collection: str, limit: int = 5) -> list[DocumentCh
         )
         for obj in result.objects
     ]
+    return chunks
 
+
+async def search(query: str, collection: str, limit: int = 5) -> list[DocumentChunk]:
+    chunks = await run_in_threadpool(_search_sync, query, collection, limit)
     logger.info("rag_search", query=query, collection=collection, results=len(chunks))
     return chunks
 
 
-async def ingest_chunks(chunks: list[dict], collection: str) -> int:
+def _ingest_chunks_sync(chunks: list[dict], collection: str) -> int:
     with _get_client() as client:
         col = client.collections.get(collection)
         with col.batch.dynamic() as batch:
             for chunk in chunks:
                 batch.add_object(chunk)
-
-    logger.info("rag_ingest", collection=collection, chunks=len(chunks))
     return len(chunks)
+
+
+async def ingest_chunks(chunks: list[dict], collection: str) -> int:
+    indexed = await run_in_threadpool(_ingest_chunks_sync, chunks, collection)
+    logger.info("rag_ingest", collection=collection, chunks=len(chunks))
+    return indexed

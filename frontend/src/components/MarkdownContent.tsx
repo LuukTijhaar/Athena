@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -19,6 +19,37 @@ function CopyButton({ text }: { text: string }) {
     <button className={s.copyBtn} onClick={copy} title="Kopiëren">
       {copied ? "✓" : "⎘"}
     </button>
+  );
+}
+
+function MarkdownTable({ children }: { children: ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const tableRef = useRef<HTMLTableElement>(null);
+
+  const copy = () => {
+    const rows = Array.from(tableRef.current?.rows ?? []);
+    const text = rows
+      .map((row) => Array.from(row.cells).map((cell) => cell.innerText.trim()).join("\t"))
+      .join("\n");
+
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <div className={s.tableBlock}>
+      <div className={s.tableHeader}>
+        <span className={s.tableLabel}>Tabel</span>
+        <button className={s.tableCopyBtn} onClick={copy} title="Kopieer tabel">
+          {copied ? "Gekopieerd" : "Kopieer"}
+        </button>
+      </div>
+      <div className={s.tableWrap}>
+        <table ref={tableRef} className={s.table}>{children}</table>
+      </div>
+    </div>
   );
 }
 
@@ -62,7 +93,7 @@ export default function MarkdownContent({ content }: Props) {
             return <blockquote className={s.blockquote}>{children}</blockquote>;
           },
           table({ children }) {
-            return <div className={s.tableWrap}><table className={s.table}>{children}</table></div>;
+            return <MarkdownTable>{children}</MarkdownTable>;
           },
           a({ href, children }) {
             return <a href={href} target="_blank" rel="noreferrer" className={s.link}>{children}</a>;

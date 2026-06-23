@@ -19,6 +19,7 @@ class ChatRequest(BaseModel):
     gpt_id: str | None = None
     use_web_search: bool = False
     deep_search: bool = False
+    use_code_interpreter: bool = False
 
 
 class ChatResponse(BaseModel):

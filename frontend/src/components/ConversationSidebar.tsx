@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Conversation, Gpt, Project } from "@/types/chat";
+import type { Conversation, Gpt, Project, Workflow, WorkflowPayload } from "@/types/chat";
+import { getWorkflow } from "@/lib/api";
 import DocumentUpload from "./DocumentUpload";
 import GptFormModal from "./GptFormModal";
 import ProjectPanel from "./ProjectPanel";
+import WorkflowFormModal from "./WorkflowFormModal";
 import s from "./ConversationSidebar.module.css";
 
 const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2", "#db2777"];
@@ -13,6 +15,7 @@ interface Props {
   conversations: Conversation[];
   projects: Project[];
   gpts: Gpt[];
+  workflows: Workflow[];
   activeId: string | null;
   activeProjectId: string | null;
   activeGptId: string | null;
@@ -29,16 +32,21 @@ interface Props {
   onCreateGpt: (data: Omit<Gpt, "id" | "creator_email" | "created_at">) => Promise<void>;
   onUpdateGpt: (id: string, data: Partial<Omit<Gpt, "id" | "creator_email" | "created_at">>) => Promise<void>;
   onDeleteGpt: (id: string) => void;
+  onUseWorkflow: (wf: Workflow) => void;
+  onCreateWorkflow: (data: WorkflowPayload) => Promise<void>;
+  onUpdateWorkflow: (id: string, data: WorkflowPayload) => Promise<void>;
+  onDeleteWorkflow: (id: string) => void;
   getToken: () => Promise<string>;
 }
 
 export default function ConversationSidebar({
-  conversations, projects, gpts,
+  conversations, projects, gpts, workflows,
   activeId, activeProjectId, activeGptId,
   loading, userEmail,
   onNew, onSelect, onDelete,
   onSelectProject, onCreateProject, onDeleteProject, onUpdateProject,
   onUseGpt, onCreateGpt, onUpdateGpt, onDeleteGpt,
+  onUseWorkflow, onCreateWorkflow, onUpdateWorkflow, onDeleteWorkflow,
   getToken,
 }: Props) {
   const [tab, setTab] = useState<"chats" | "gpts">("chats");
@@ -47,7 +55,15 @@ export default function ConversationSidebar({
   const [newProjectColor, setNewProjectColor] = useState(COLORS[0]);
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
   const [gptForm, setGptForm] = useState<{ open: boolean; editing?: Gpt }>({ open: false });
+  const [wfForm, setWfForm] = useState<{ open: boolean; editing?: Workflow }>({ open: false });
+  const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleEditWorkflow = async (wf: Workflow) => {
+    const token = await getToken();
+    const full = await getWorkflow(token, wf.id);
+    setWfForm({ open: true, editing: full });
+  };
 
   const submitProject = () => {
     const name = newProjectName.trim();
@@ -63,9 +79,9 @@ export default function ConversationSidebar({
     setExpandedProjectId((prev) => (prev === id ? null : id));
   };
 
-  const filteredConversations = activeProjectId
-    ? conversations.filter((c) => c.project_id === activeProjectId)
-    : conversations;
+  const filteredConversations = conversations
+    .filter((c) => !activeProjectId || c.project_id === activeProjectId)
+    .filter((c) => !search || c.title.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <aside className={s.sidebar}>
@@ -179,10 +195,25 @@ export default function ConversationSidebar({
               : "Recente gesprekken"}
           </div>
 
+          <div className={s.searchWrapper}>
+            <span className={s.searchIcon}>🔍</span>
+            <input
+              className={s.searchInput}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Zoek gesprekken…"
+            />
+            {search && (
+              <button className={s.searchClear} onClick={() => setSearch("")}>✕</button>
+            )}
+          </div>
+
           {loading && <div className={s.loading}>Laden…</div>}
 
           {!loading && filteredConversations.length === 0 && (
-            <div className={s.empty}>Nog geen gesprekken</div>
+            <div className={s.empty}>
+              {search ? `Geen gesprekken gevonden voor "${search}"` : "Nog geen gesprekken"}
+            </div>
           )}
 
           {filteredConversations.map((c) => {
@@ -258,6 +289,55 @@ export default function ConversationSidebar({
               )}
             </div>
           ))}
+
+          {/* ── Workflows ── */}
+          <div className={s.divider} style={{ margin: "0.5rem 0" }} />
+          <div className={s.sectionHeader}>
+            <span className={s.sectionLabel}>Workflows</span>
+            <button
+              className={s.sectionAction}
+              onClick={() => setWfForm({ open: true })}
+              title="Nieuwe workflow"
+            >+</button>
+          </div>
+
+          {workflows.length === 0 && (
+            <div className={s.empty}>Nog geen workflows</div>
+          )}
+
+          {workflows.map((wf) => (
+            <div
+              key={wf.id}
+              className={s.gptCard}
+              onClick={() => { onUseWorkflow(wf); setTab("chats"); }}
+            >
+              <div className={s.gptAvatar} style={{ background: wf.color, fontSize: "1rem" }}>⚡</div>
+              <div className={s.gptInfo}>
+                <div className={s.gptName}>{wf.name}</div>
+                {wf.description && <div className={s.gptDesc}>{wf.description}</div>}
+                <div className={s.gptMeta}>
+                  {wf.creator_email === userEmail ? "Jouw workflow" : wf.creator_email.split("@")[0]}
+                  {wf.inputs.length > 0 && ` · ${wf.inputs.length} input${wf.inputs.length !== 1 ? "s" : ""}`}
+                </div>
+              </div>
+              {wf.creator_email === userEmail && (
+                <div className={s.gptActions}>
+                  <span
+                    className={s.iconBtn}
+                    role="button"
+                    onClick={(e) => { e.stopPropagation(); handleEditWorkflow(wf); }}
+                    title="Bewerken"
+                  >✏</span>
+                  <span
+                    className={s.deleteBtn}
+                    role="button"
+                    onClick={(e) => { e.stopPropagation(); onDeleteWorkflow(wf.id); }}
+                    title="Verwijderen"
+                  >✕</span>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
 
@@ -272,6 +352,18 @@ export default function ConversationSidebar({
             : onCreateGpt
           }
           onClose={() => setGptForm({ open: false })}
+        />
+      )}
+
+      {wfForm.open && (
+        <WorkflowFormModal
+          initial={wfForm.editing}
+          getToken={getToken}
+          onSave={wfForm.editing
+            ? (data) => onUpdateWorkflow(wfForm.editing!.id, data)
+            : onCreateWorkflow
+          }
+          onClose={() => setWfForm({ open: false })}
         />
       )}
     </aside>

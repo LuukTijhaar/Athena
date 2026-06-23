@@ -4,15 +4,28 @@ export interface Source {
   title: string;
   url: string;
   content: string;
+  score?: number;
+}
+
+export interface GeneratedFile {
+  name: string;
+  data: string;  // base64
+  mime: string;
+  size: number;
 }
 
 export interface Message {
   role: Role;
   content: string;
+  messageId?: string;            // UI-only — DB id, alleen na laden uit history
   attachmentName?: string;       // UI-only
   imageUrl?: string;             // UI-only
   replyTo?: { role: Role; content: string }; // UI-only
   sources?: Source[];            // UI-only — web/deep search bronnen
+  searchQueries?: string[];      // UI-only — gebruikte zoekopdrachten
+  files?: GeneratedFile[];       // UI-only — code interpreter gegenereerde bestanden
+  options?: string[];            // UI-only — keuze-knoppen [[A | B | C]]
+  feedback?: 1 | -1;             // UI-only — gegeven beoordeling
 }
 
 export interface ChatRequest {
@@ -28,6 +41,7 @@ export interface ChatRequest {
   gpt_id?: string;
   use_web_search?: boolean;
   deep_search?: boolean;
+  use_code_interpreter?: boolean;
 }
 
 export interface ChatResponse {
@@ -76,4 +90,50 @@ export interface ProjectFile {
   id: string;
   filename: string;
   created_at: string;
+}
+
+export interface WorkflowInputDef {
+  key: string;
+  label: string;
+  type: "text" | "file";
+}
+
+export interface WorkflowStep {
+  id?: string;
+  name: string;
+  system_prompt: string;
+  tools: string[];
+  context_files: { filename: string; content: string }[];
+}
+
+export interface Workflow {
+  id: string;
+  creator_email: string;
+  name: string;
+  description: string | null;
+  color: string;
+  is_shared: boolean;
+  inputs: WorkflowInputDef[];
+  steps?: WorkflowStep[];
+  created_at: string;
+}
+
+export interface WorkflowPayload {
+  name: string;
+  description?: string;
+  color: string;
+  is_shared: boolean;
+  inputs: WorkflowInputDef[];
+  steps: WorkflowStep[];
+}
+
+export interface UserProfile {
+  user_email: string;
+  display_name: string | null;
+  field_of_work: string | null;
+  hobbies: string | null;
+  preferences: string | null;
+  writing_style: string | null;
+  created_at: string;
+  updated_at: string;
 }

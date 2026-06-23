@@ -192,3 +192,15 @@
   background: #cbd5e1;
   cursor: not-allowed;
 }
+
+@media (max-width: 768px) {
+  .bar {
+    padding: 0.6rem 0.75rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .textarea {
+    font-size: 0.875rem;
+    padding: 0.55rem 0.75rem;
+  }
+}

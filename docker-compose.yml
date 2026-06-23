@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
+    container_name: postgres-db
     environment:
       POSTGRES_DB: aibind
       POSTGRES_USER: aibind
@@ -9,6 +10,29 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  code-runner:
+    build: ./code-runner
+    container_name: code-runner
+    restart: unless-stopped
+    # Geen poort naar buiten — alleen bereikbaar vanuit backend container / host
+    ports:
+      - "127.0.0.1:8081:8080"
+    # Geen netwerktoegang voor de sandbox zelf
+    networks:
+      - internal
+    # Resource limieten — voorkom misbruik
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+networks:
+  internal:
+    driver: bridge
+    internal: false  # zet op true in productie voor volledige netwerk-isolatie
 
 volumes:
   postgres_data:

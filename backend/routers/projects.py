@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from auth import get_current_user
 from models.user import User
-from routers.documents import _extract_text
+from routers.documents import _extract_text, _validate_document_file
 from services.db import get_pool
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -132,13 +132,17 @@ async def upload_project_file(
     pid = uuid.UUID(project_id)
     await _assert_project_owner(pool, pid, user.email)
 
-    content = await _extract_text(file)
+    name = file.filename or "bestand"
+    raw = await file.read()
+    _validate_document_file(name, raw)
+
+    content = _extract_text(raw, name)
     if not content.strip():
         raise HTTPException(status_code=422, detail="Bestand heeft geen leesbare tekst")
 
     row = await pool.fetchrow(
         "INSERT INTO project_files (project_id, filename, content) VALUES ($1, $2, $3) RETURNING id, filename, created_at",
-        pid, file.filename or "bestand", content,
+        pid, name, content,
     )
     return ProjectFileOut(id=str(row["id"]), filename=row["filename"], created_at=row["created_at"])
 

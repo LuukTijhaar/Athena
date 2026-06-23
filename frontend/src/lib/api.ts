@@ -1,4 +1,4 @@
-import type { ChatRequest, ChatResponse, Conversation, Gpt, Project, ProjectFile, Source } from "@/types/chat";
+import type { ChatRequest, ChatResponse, Conversation, GeneratedFile, Gpt, Project, ProjectFile, Source, UserProfile, Workflow, WorkflowPayload } from "@/types/chat";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -39,7 +39,10 @@ export async function streamChat(
   body: ChatRequest,
   onChunk: (content: string) => void,
   onStatus?: (status: string | null) => void,
-): Promise<{ model: string; input_tokens: number; output_tokens: number; cost_usd: number; sources: Source[] }> {
+  onToolCall?: (code: string) => void,
+  onToolResult?: (stdout: string, stderr: string, fileNames: string[]) => void,
+  onSearchQueries?: (queries: string[]) => void,
+): Promise<{ model: string; input_tokens: number; output_tokens: number; cost_usd: number; sources: Source[]; files: GeneratedFile[] }> {
   const res = await fetch(`${BASE}/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -52,7 +55,7 @@ export async function streamChat(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let finalStats = { model: body.model, input_tokens: 0, output_tokens: 0, cost_usd: 0, sources: [] as Source[] };
+  let finalStats = { model: body.model, input_tokens: 0, output_tokens: 0, cost_usd: 0, sources: [] as Source[], files: [] as GeneratedFile[] };
 
   while (true) {
     const { done, value } = await reader.read();
@@ -69,9 +72,15 @@ export async function streamChat(
         const data = JSON.parse(trimmed.slice(6));
         if (data.error) throw new Error(data.error);
         if (data.done) {
-          finalStats = { model: data.model, input_tokens: data.input_tokens, output_tokens: data.output_tokens, cost_usd: data.cost_usd, sources: data.sources ?? [] };
+          finalStats = { model: data.model, input_tokens: data.input_tokens, output_tokens: data.output_tokens, cost_usd: data.cost_usd, sources: data.sources ?? [], files: data.files ?? [] };
+        } else if (data.search_queries) {
+          onSearchQueries?.(data.search_queries);
         } else if (data.status) {
           onStatus?.(data.status);
+        } else if (data.tool_call) {
+          onToolCall?.(data.tool_call.code ?? "");
+        } else if (data.tool_result) {
+          onToolResult?.(data.tool_result.stdout ?? "", data.tool_result.stderr ?? "", data.tool_result.files ?? []);
         } else if (data.content) {
           onStatus?.(null); // wis status zodra eerste token binnenkomt
           onChunk(data.content);
@@ -140,8 +149,24 @@ export async function deleteProjectFile(token: string, projectId: string, fileId
 export async function getConversation(
   token: string,
   id: string,
-): Promise<{ id: string; title: string; messages: { role: string; content: string }[] }> {
+): Promise<{ id: string; title: string; messages: { id: string; role: string; content: string }[] }> {
   return fetchWithAuth(`/conversations/${id}`, token);
+}
+
+export async function generateConversationTitle(token: string, conversationId: string): Promise<Conversation> {
+  return fetchWithAuth(`/conversations/${conversationId}/generate-title`, token, { method: "POST" });
+}
+
+export async function submitFeedback(
+  token: string,
+  conversationId: string,
+  messageId: string,
+  rating: 1 | -1,
+): Promise<void> {
+  await fetchWithAuth(`/conversations/${conversationId}/messages/${messageId}/feedback`, token, {
+    method: "POST",
+    body: JSON.stringify({ rating }),
+  });
 }
 
 export async function saveConversation(
@@ -255,6 +280,170 @@ export async function deleteGpt(token: string, id: string): Promise<void> {
 
 export async function getMyUsage(token: string, period: "week" | "month" | "year" | "all" = "month"): Promise<UsageSummary> {
   return fetchWithAuth(`/usage/me?period=${period}`, token);
+}
+
+export async function getMyProfile(token: string): Promise<UserProfile> {
+  return fetchWithAuth("/profile/me", token);
+}
+
+export async function updateMyProfile(
+  token: string,
+  body: Partial<Pick<UserProfile, "display_name" | "field_of_work" | "hobbies" | "preferences" | "writing_style">>,
+): Promise<UserProfile> {
+  return fetchWithAuth("/profile/me", token, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+// ── Admin ────────────────────────────────────────────────────────────────────
+
+export interface AdminUserUsage {
+  user_email: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  by_model: { model: string; calls: number; input_tokens: number; output_tokens: number; cost_usd: number }[];
+}
+
+export interface AdminUsageSummary {
+  period: string;
+  total_cost_usd: number;
+  total_calls: number;
+  users: AdminUserUsage[];
+}
+
+export interface AdminSettings {
+  settings: Record<string, string>;
+  defaults: Record<string, string>;
+}
+
+export interface AdminFeedbackStats {
+  total: number;
+  positive: number;
+  negative: number;
+  score_pct: number;
+}
+
+export interface AdminFeedbackItem {
+  message_id: string;
+  user_email: string;
+  rating: number;
+  content_snippet: string;
+  created_at: string;
+}
+
+export interface AdminFeedbackSummary {
+  stats: AdminFeedbackStats;
+  recent_negative: AdminFeedbackItem[];
+}
+
+export async function getAdminFeedback(token: string, period = "month"): Promise<AdminFeedbackSummary> {
+  return fetchWithAuth(`/admin/feedback?period=${period}`, token);
+}
+
+export async function getMyAdminRole(token: string): Promise<"gebruiker" | "management" | "admin"> {
+  const r = await fetchWithAuth<{ role: string }>("/admin/me", token);
+  return r.role as "gebruiker" | "management" | "admin";
+}
+
+export async function getAdminUsage(token: string, period = "month"): Promise<AdminUsageSummary> {
+  return fetchWithAuth(`/admin/usage?period=${period}`, token);
+}
+
+export async function getAdminSettings(token: string): Promise<AdminSettings> {
+  return fetchWithAuth("/admin/settings", token);
+}
+
+export async function updateAdminSettings(token: string, updates: Record<string, string>): Promise<AdminSettings> {
+  return fetchWithAuth("/admin/settings", token, {
+    method: "PATCH",
+    body: JSON.stringify({ settings: updates }),
+  });
+}
+
+export interface AdminUser {
+  user_email: string;
+  display_name: string | null;
+  role: "gebruiker" | "management" | "admin";
+}
+
+export async function getAdminUsers(token: string): Promise<AdminUser[]> {
+  return fetchWithAuth("/admin/users", token);
+}
+
+export async function setUserRole(token: string, email: string, role: string): Promise<AdminUser> {
+  return fetchWithAuth(`/admin/users/${encodeURIComponent(email)}/role`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+// ── Workflows ─────────────────────────────────────────────────────────────────
+
+export async function listWorkflows(token: string): Promise<Workflow[]> {
+  return fetchWithAuth("/workflows", token);
+}
+
+export async function createWorkflow(token: string, body: WorkflowPayload): Promise<Workflow> {
+  return fetchWithAuth("/workflows", token, { method: "POST", body: JSON.stringify(body) });
+}
+
+export async function getWorkflow(token: string, id: string): Promise<Workflow> {
+  return fetchWithAuth(`/workflows/${id}`, token);
+}
+
+export async function updateWorkflow(token: string, id: string, body: WorkflowPayload): Promise<Workflow> {
+  return fetchWithAuth(`/workflows/${id}`, token, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export async function deleteWorkflow(token: string, id: string): Promise<void> {
+  await fetchWithAuth(`/workflows/${id}`, token, { method: "DELETE" });
+}
+
+export async function runWorkflow(
+  token: string,
+  workflowId: string,
+  body: { inputs: Record<string, string>; model: string },
+  onStepStart: (step: number, name: string, total: number) => void,
+  onChunk: (content: string) => void,
+  onStepDone: (step: number) => void,
+): Promise<void> {
+  const res = await fetch(`${BASE}/workflows/${workflowId}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+  if (!res.body) throw new Error("No response body");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data: ")) continue;
+      try {
+        const data = JSON.parse(trimmed.slice(6));
+        if (data.error) throw new Error(data.error);
+        if (data.step_start !== undefined) onStepStart(data.step_start, data.name, data.total);
+        else if (data.content) onChunk(data.content);
+        else if (data.step_done !== undefined) onStepDone(data.step_done);
+      } catch (e) {
+        if (e instanceof SyntaxError) continue;
+        throw e;
+      }
+    }
+  }
 }
 
 export async function searchDocuments(

@@ -63,10 +63,71 @@ CREATE TABLE IF NOT EXISTS gpts (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS user_profiles (
+    user_email    TEXT PRIMARY KEY,
+    display_name  TEXT,
+    field_of_work TEXT,
+    hobbies       TEXT,
+    preferences   TEXT,
+    writing_style TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS message_feedback (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    message_id      UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_email      TEXT NOT NULL,
+    rating          SMALLINT NOT NULL CHECK (rating IN (1, -1)),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(message_id, user_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_message ON message_feedback(message_id);
+
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_email  TEXT PRIMARY KEY,
+    role        TEXT NOT NULL DEFAULT 'gebruiker'
+                    CHECK (role IN ('gebruiker', 'management', 'admin')),
+    assigned_by TEXT,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE INDEX IF NOT EXISTS idx_gpts_creator ON gpts(creator_email);
 CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_email, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_conversations_user_project ON conversations(user_email, project_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_project_files_project ON project_files(project_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_usage_user_time ON usage_logs(user_email, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS workflows (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    creator_email TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    description   TEXT,
+    color         TEXT NOT NULL DEFAULT '#2563eb',
+    is_shared     BOOLEAN NOT NULL DEFAULT true,
+    inputs        JSONB NOT NULL DEFAULT '[]',
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_workflows_creator ON workflows(creator_email);
+
+CREATE TABLE IF NOT EXISTS workflow_steps (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workflow_id    UUID NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    position       INT NOT NULL,
+    name           TEXT NOT NULL DEFAULT '',
+    system_prompt  TEXT NOT NULL DEFAULT '',
+    tools          JSONB NOT NULL DEFAULT '[]',
+    context_files  JSONB NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS idx_workflow_steps_wf ON workflow_steps(workflow_id, position);
 """
 
 

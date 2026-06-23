@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     weaviate_api_key: str = ""
 
     tavily_api_key: str = ""
+    code_runner_url: str = "http://localhost:8081"
 
     database_url: str = "postgresql://postgres:postgres@localhost:5432/aibind"
 
