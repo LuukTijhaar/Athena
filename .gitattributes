@@ -1,0 +1,14 @@
+# Normaliseer regeleindes naar LF in de repo; Windows checkt CRLF uit
+* text=auto eol=lf
+
+# Binaire bestanden nooit aanpassen
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary

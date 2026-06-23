@@ -1,0 +1,80 @@
+.panel {
+  border-top: 1px solid #1e293b;
+  padding: 0.75rem;
+  flex-shrink: 0;
+}
+
+.panelLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #475569;
+  margin-bottom: 0.5rem;
+}
+
+.dropzone {
+  border: 1.5px dashed #334155;
+  border-radius: 10px;
+  padding: 0.75rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-family: inherit;
+  width: 100%;
+}
+
+.dropzone:hover,
+.dropzoneActive {
+  border-color: #2563eb;
+  background: #1e293b;
+  color: #93c5fd;
+}
+
+.dropzoneIcon {
+  display: block;
+  font-size: 1.3rem;
+  margin-bottom: 0.3rem;
+}
+
+.uploading {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #334155;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.success {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  color: #34d399;
+}
+
+.error {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  color: #f87171;
+}
+
+.hiddenInput {
+  display: none;
+}

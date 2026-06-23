@@ -1,0 +1,15 @@
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+pydantic-settings==2.6.1
+litellm>=1.56.2
+weaviate-client>=4.9.4
+msal==1.31.1
+httpx>=0.25.0
+python-jose[cryptography]==3.3.0
+python-multipart==0.0.20
+structlog==24.4.0
+asyncpg>=0.30.0
+pypdf>=4.0.0
+openpyxl>=3.1.0
+tavily-python>=0.5.0
