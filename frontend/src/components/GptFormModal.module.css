@@ -198,3 +198,180 @@
 
 .saveBtn:hover:not(:disabled) { background: #1e293b; }
 .saveBtn:disabled { opacity: 0.5; cursor: default; }
+
+/* ── Rapporttemplate ── */
+.templateSection {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+}
+
+.templateHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.templateTitle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.templateHint {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.templateHint code {
+  background: #f1f5f9;
+  border-radius: 3px;
+  padding: 0 3px;
+  font-size: 0.68rem;
+  color: #475569;
+}
+
+.templateUpload {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.uploadBtn {
+  background: none;
+  border: 1px dashed #cbd5e1;
+  border-radius: 7px;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-family: inherit;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.uploadBtn:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.templateFile {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 7px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+.templateFileIcon { font-size: 0.9rem; }
+
+.templateFileName {
+  color: #15803d;
+  font-weight: 500;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.templateRemove {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.templateRemove:hover { color: #dc2626; }
+
+.placeholderHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.2rem;
+}
+
+.addPlaceholderBtn {
+  background: none;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-family: inherit;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+}
+
+.addPlaceholderBtn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.placeholderEmpty {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.placeholderRow {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.placeholderBrace {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.placeholderKey {
+  width: 130px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.78rem;
+  font-family: monospace;
+  color: #0f172a;
+  background: #f8fafc;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.placeholderKey:focus { border-color: #2563eb; background: #fff; }
+
+.placeholderLabel {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.78rem;
+  font-family: inherit;
+  color: #0f172a;
+  background: #f8fafc;
+  outline: none;
+}
+
+.placeholderLabel:focus { border-color: #2563eb; background: #fff; }
+
+.removePlaceholderBtn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 0 3px;
+  flex-shrink: 0;
+}
+
+.removePlaceholderBtn:hover { color: #dc2626; }

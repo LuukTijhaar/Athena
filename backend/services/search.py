@@ -353,32 +353,7 @@ async def check_clarification(user_message: str) -> str | None:
             "[[Voetbal | Darts | Hockey | Andere sport]]"
         )
 
-    try:
-        response = await acompletion(
-            model=await app_settings.get("clarification_model"),
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        f"Vandaag is {_TODAY()}. "
-                        "Beoordeel of dit verzoek specifiek genoeg is om direct gericht te zoeken en uit te voeren. "
-                        "Als het verzoek te vaag of te breed is, stel dan 1 tot 3 korte verhelderende vragen "
-                        "met meerkeuzeopties of ja/nee-opties zodat de gebruiker snel kan antwoorden. "
-                        "Voorbeelden van vage verzoeken: 'alle resultaten', 'maak een overzicht', "
-                        "'zoek alles op', 'print de standen'. "
-                        "Als het verzoek voldoende specifiek is, antwoord dan ALLEEN met het woord: OK"
-                    ),
-                },
-                {"role": "user", "content": user_message},
-            ],
-            max_tokens=200,
-            temperature=0,
-        )
-        answer = response.choices[0].message.content.strip()
-        return None if answer.upper() == "OK" else answer
-    except Exception as e:
-        logger.warning("clarification_check_failed", error=str(e))
-        return None
+    return None
 
 
 async def extract_full_content(urls: list[str]) -> dict[str, str]:

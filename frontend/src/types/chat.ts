@@ -14,6 +14,12 @@ export interface GeneratedFile {
   size: number;
 }
 
+export interface AgentStep {
+  tool: string;
+  args: Record<string, unknown>;
+  preview?: string;
+}
+
 export interface Message {
   role: Role;
   content: string;
@@ -26,6 +32,7 @@ export interface Message {
   files?: GeneratedFile[];       // UI-only — code interpreter gegenereerde bestanden
   options?: string[];            // UI-only — keuze-knoppen [[A | B | C]]
   feedback?: 1 | -1;             // UI-only — gegeven beoordeling
+  agentSteps?: AgentStep[];      // UI-only — tool calls bij agent-modus
 }
 
 export interface ChatRequest {
@@ -74,6 +81,11 @@ export interface Project {
   created_at: string;
 }
 
+export interface ReportPlaceholder {
+  key: string;
+  label: string;
+}
+
 export interface Gpt {
   id: string;
   creator_email: string;
@@ -83,6 +95,10 @@ export interface Gpt {
   model: string;
   color: string;
   is_shared: boolean;
+  is_agent: boolean;
+  report_placeholders: ReportPlaceholder[];
+  report_template: string | null;
+  report_template_name: string | null;
   created_at: string;
 }
 

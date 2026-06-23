@@ -60,7 +60,8 @@
   transition: opacity 0.12s;
 }
 
-.msgWrapper:hover .actions {
+.msgWrapper:hover .actions,
+.msgWrapperActive .actions {
   opacity: 1;
 }
 
@@ -471,4 +472,91 @@
 @keyframes bounce {
   0%, 60%, 100% { transform: translateY(0); }
   30% { transform: translateY(-5px); }
+}
+
+/* ── Agent steps ── */
+.agentSteps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.5rem 0 0.25rem;
+}
+
+.agentStep {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.agentStepHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+  font-family: inherit;
+  color: #475569;
+  cursor: pointer;
+  text-align: left;
+}
+
+.agentStepHeader:disabled {
+  cursor: default;
+}
+
+.agentStepHeader:not(:disabled):hover {
+  background: #f1f5f9;
+}
+
+.agentStepIcon {
+  flex-shrink: 0;
+}
+
+.agentStepLabel {
+  font-weight: 600;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.agentStepArgs {
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.agentStepStatus {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 0.7rem;
+}
+
+.agentSpinner {
+  display: inline-block;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.agentStepPreview {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.72rem;
+  color: #475569;
+  background: #fff;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow-y: auto;
+  line-height: 1.5;
 }

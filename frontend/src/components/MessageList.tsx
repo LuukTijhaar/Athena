@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { GeneratedFile, Message, Source } from "@/types/chat";
+import type { AgentStep, GeneratedFile, Message, Source } from "@/types/chat";
 import MarkdownContent from "./MarkdownContent";
 import s from "./MessageList.module.css";
 
@@ -109,6 +109,53 @@ function SearchDetails({ queries, sources }: { queries?: string[]; sources?: Sou
   );
 }
 
+function toolLabel(tool: string): string {
+  if (tool === "search_kennisbank") return "Kennisbank";
+  if (tool === "web_search") return "Web";
+  if (tool === "run_python") return "Python";
+  return tool;
+}
+
+function toolIcon(tool: string): string {
+  if (tool === "search_kennisbank") return "🔍";
+  if (tool === "web_search") return "🌐";
+  if (tool === "run_python") return "🐍";
+  return "🔧";
+}
+
+function AgentSteps({ steps }: { steps: AgentStep[] }) {
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
+
+  return (
+    <div className={s.agentSteps}>
+      {steps.map((step, i) => {
+        const query = typeof step.args.query === "string" ? step.args.query : "";
+        const summary = query ? `"${query.slice(0, 55)}${query.length > 55 ? "…" : ""}"` : "";
+        const isDone = !!step.preview;
+        return (
+          <div key={i} className={s.agentStep}>
+            <button
+              className={s.agentStepHeader}
+              onClick={() => setOpenIdx(openIdx === i ? null : i)}
+              disabled={!isDone}
+            >
+              <span className={s.agentStepIcon}>{toolIcon(step.tool)}</span>
+              <span className={s.agentStepLabel}>{toolLabel(step.tool)}</span>
+              {summary && <span className={s.agentStepArgs}>{summary}</span>}
+              <span className={s.agentStepStatus}>
+                {isDone ? (openIdx === i ? "▲" : "▼") : <span className={s.agentSpinner}>⟳</span>}
+              </span>
+            </button>
+            {openIdx === i && isDone && (
+              <pre className={s.agentStepPreview}>{step.preview}</pre>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function parseOptions(content: string): { text: string; options: string[] } {
   const match = content.match(/\[\[([^\]]+)\]\]/);
   if (!match) return { text: content, options: [] };
@@ -172,6 +219,7 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
   const listRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const autoScrollRef = useRef(true);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   const handleScroll = () => {
     const el = listRef.current;
@@ -223,7 +271,10 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
 
         return (
           <div key={i} className={`${s.row} ${isUser ? s.rowUser : s.rowAssistant}`}>
-            <div className={s.msgWrapper}>
+            <div
+              className={`${s.msgWrapper} ${activeIdx === i ? s.msgWrapperActive : ""}`}
+              onClick={() => setActiveIdx((prev) => (prev === i ? null : i))}
+            >
               <div className={`${s.bubble} ${isUser ? s.bubbleUser : s.bubbleAssistant}`}>
                 {msg.replyTo && (
                   <div className={`${s.replyQuote} ${isUser ? s.replyQuoteUser : s.replyQuoteAssistant}`}>
@@ -255,6 +306,10 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
                     </button>
                   ))}
                 </div>
+              )}
+
+              {!isUser && msg.agentSteps && msg.agentSteps.length > 0 && (
+                <AgentSteps steps={msg.agentSteps} />
               )}
 
               {!isUser && msg.files && msg.files.length > 0 && (

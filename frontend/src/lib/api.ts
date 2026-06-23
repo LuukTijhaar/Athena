@@ -1,4 +1,4 @@
-import type { ChatRequest, ChatResponse, Conversation, GeneratedFile, Gpt, Project, ProjectFile, Source, UserProfile, Workflow, WorkflowPayload } from "@/types/chat";
+import type { ChatRequest, ChatResponse, Conversation, GeneratedFile, Gpt, Message, Project, ProjectFile, ReportPlaceholder, Source, UserProfile, Workflow, WorkflowPayload } from "@/types/chat";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -42,6 +42,8 @@ export async function streamChat(
   onToolCall?: (code: string) => void,
   onToolResult?: (stdout: string, stderr: string, fileNames: string[]) => void,
   onSearchQueries?: (queries: string[]) => void,
+  onAgentToolStart?: (tool: string, args: Record<string, unknown>) => void,
+  onAgentToolDone?: (tool: string, preview: string) => void,
 ): Promise<{ model: string; input_tokens: number; output_tokens: number; cost_usd: number; sources: Source[]; files: GeneratedFile[] }> {
   const res = await fetch(`${BASE}/chat/stream`, {
     method: "POST",
@@ -81,6 +83,10 @@ export async function streamChat(
           onToolCall?.(data.tool_call.code ?? "");
         } else if (data.tool_result) {
           onToolResult?.(data.tool_result.stdout ?? "", data.tool_result.stderr ?? "", data.tool_result.files ?? []);
+        } else if (data.agent_tool_start) {
+          onAgentToolStart?.(data.agent_tool_start, data.args ?? {});
+        } else if (data.agent_tool_done) {
+          onAgentToolDone?.(data.agent_tool_done, data.preview ?? "");
         } else if (data.content) {
           onStatus?.(null); // wis status zodra eerste token binnenkomt
           onChunk(data.content);
@@ -276,6 +282,24 @@ export async function updateGpt(token: string, id: string, body: Partial<Omit<Gp
 
 export async function deleteGpt(token: string, id: string): Promise<void> {
   await fetchWithAuth(`/gpts/${id}`, token, { method: "DELETE" });
+}
+
+export async function exportGptReport(
+  token: string,
+  gptId: string,
+  messages: Message[],
+  model: string,
+): Promise<{ docx_base64: string; filename: string }> {
+  const body = {
+    messages: messages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({ role: m.role, content: m.content })),
+    model,
+  };
+  return fetchWithAuth(`/gpts/${gptId}/export-report`, token, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }
 
 export async function getMyUsage(token: string, period: "week" | "month" | "year" | "all" = "month"): Promise<UsageSummary> {

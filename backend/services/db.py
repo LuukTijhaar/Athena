@@ -51,17 +51,25 @@ CREATE TABLE IF NOT EXISTS usage_logs (
 );
 
 CREATE TABLE IF NOT EXISTS gpts (
-    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    creator_email TEXT NOT NULL,
-    name          TEXT NOT NULL,
-    description   TEXT,
-    instructions  TEXT NOT NULL,
-    model         TEXT NOT NULL DEFAULT 'gpt-4o',
-    color         TEXT NOT NULL DEFAULT '#2563eb',
-    is_shared     BOOLEAN NOT NULL DEFAULT true,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    creator_email        TEXT NOT NULL,
+    name                 TEXT NOT NULL,
+    description          TEXT,
+    instructions         TEXT NOT NULL,
+    model                TEXT NOT NULL DEFAULT 'gpt-4o',
+    color                TEXT NOT NULL DEFAULT '#2563eb',
+    is_shared            BOOLEAN NOT NULL DEFAULT true,
+    is_agent             BOOLEAN NOT NULL DEFAULT false,
+    report_placeholders  JSONB NOT NULL DEFAULT '[]',
+    report_template      TEXT,
+    report_template_name TEXT,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE gpts ADD COLUMN IF NOT EXISTS report_placeholders  JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE gpts ADD COLUMN IF NOT EXISTS report_template      TEXT;
+ALTER TABLE gpts ADD COLUMN IF NOT EXISTS report_template_name TEXT;
+ALTER TABLE gpts ADD COLUMN IF NOT EXISTS is_agent             BOOLEAN NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS user_profiles (
     user_email    TEXT PRIMARY KEY,

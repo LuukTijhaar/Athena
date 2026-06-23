@@ -8,6 +8,7 @@ import {
   createGpt,
   createProject,
   createWorkflow,
+  exportGptReport,
   deleteConversation,
   deleteGpt,
   deleteProject,
@@ -31,7 +32,7 @@ import {
   updateProject,
   updateWorkflow,
 } from "@/lib/api";
-import type { Conversation, Gpt, Message, ModelId, Project, Workflow, WorkflowPayload } from "@/types/chat";
+import type { AgentStep, Conversation, Gpt, Message, ModelId, Project, Workflow, WorkflowPayload } from "@/types/chat";
 import ConversationSidebar from "./ConversationSidebar";
 import MessageList from "./MessageList";
 import MessageInput from "./MessageInput";
@@ -100,6 +101,7 @@ export default function ChatWindow() {
   const streamedContentRef = useRef("");
   const pendingStreamFrameRef = useRef<number | null>(null);
   const searchQueriesRef = useRef<string[]>([]);
+  const agentStepsRef = useRef<AgentStep[]>([]);
 
   const getToken = useCallback(async (): Promise<string> => {
     try {
@@ -343,6 +345,31 @@ export default function ChatWindow() {
     }
   };
 
+  const [exportingReport, setExportingReport] = useState(false);
+
+  const handleExportReport = async () => {
+    if (!activeGpt?.report_template) return;
+    setExportingReport(true);
+    try {
+      const token = await getToken();
+      const result = await exportGptReport(token, activeGpt.id, messages, model);
+      const bytes = atob(result.docx_base64);
+      const arr = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+      const blob = new Blob([arr], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Rapport exporteren mislukt.");
+    } finally {
+      setExportingReport(false);
+    }
+  };
+
   const handleExport = () => {
     const title = activeId ? (conversations.find((c) => c.id === activeId)?.title ?? "gesprek") : "gesprek";
     const lines = messages
@@ -421,6 +448,7 @@ export default function ChatWindow() {
       pendingStreamFrameRef.current = null;
     }
     searchQueriesRef.current = [];
+    agentStepsRef.current = [];
     setMessages([...base, { role: "assistant", content: "" }]);
     setLoading(true);
     setStreamStatus(null);
@@ -484,6 +512,24 @@ export default function ChatWindow() {
             setStreamStatus(`Bestanden gegenereerd: ${fileNames.join(", ")}`);
         },
         (queries) => { searchQueriesRef.current = queries; },
+        (tool, args) => {
+          agentStepsRef.current = [...agentStepsRef.current, { tool, args }];
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = { ...updated[updated.length - 1], agentSteps: [...agentStepsRef.current] };
+            return updated;
+          });
+        },
+        (tool, preview) => {
+          agentStepsRef.current = agentStepsRef.current.map((step, i) =>
+            i === agentStepsRef.current.length - 1 ? { ...step, preview } : step
+          );
+          setMessages((prev) => {
+            const updated = [...prev];
+            updated[updated.length - 1] = { ...updated[updated.length - 1], agentSteps: [...agentStepsRef.current] };
+            return updated;
+          });
+        },
       );
 
       if (pendingStreamFrameRef.current !== null) {
@@ -497,6 +543,7 @@ export default function ChatWindow() {
         sources: stats.sources?.length ? stats.sources : undefined,
         searchQueries: searchQueriesRef.current.length ? searchQueriesRef.current : undefined,
         files: stats.files?.length ? stats.files : undefined,
+        agentSteps: agentStepsRef.current.length ? agentStepsRef.current : undefined,
       };
       const updated = [...base, assistantMsg];
       setMessages(updated);
@@ -762,8 +809,18 @@ export default function ChatWindow() {
               Profiel
             </button>
             {messages.some((m) => m.role === "assistant") && (
-              <button className={s.usageBtn} onClick={handleExport} title="Exporteer gesprek">
+              <button className={s.usageBtn} onClick={handleExport} title="Exporteer gesprek als markdown">
                 ⬇ Export
+              </button>
+            )}
+            {activeGpt?.report_template && activeGpt.report_placeholders?.length > 0 && messages.some((m) => m.role === "assistant") && (
+              <button
+                className={s.usageBtn}
+                onClick={handleExportReport}
+                disabled={exportingReport}
+                title="Exporteer naar Word-rapport"
+              >
+                {exportingReport ? "Bezig…" : "📄 Rapport"}
               </button>
             )}
             <button

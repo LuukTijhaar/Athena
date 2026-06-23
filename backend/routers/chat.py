@@ -9,8 +9,9 @@ from fastapi.responses import StreamingResponse
 from auth import get_current_user
 from models.chat import ChatRequest, ChatResponse, Message
 from models.user import User
-from routers.gpts import get_gpt_instructions
+from routers.gpts import get_gpt_data
 from litellm import acompletion
+from litellm.utils import completion_cost  # type: ignore[import-untyped]
 from services import code_runner, llm
 from services.db import get_pool
 from services.domains.knowledge import KnowledgeDomain
@@ -42,6 +43,81 @@ PYTHON_TOOL = {
         },
     },
 }
+
+KNOWLEDGE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "search_kennisbank",
+        "description": (
+            "Doorzoek de interne kennisbank van bind voor documenten, projecten, "
+            "rapporten en interne informatie. Gebruik dit voor bind-specifieke vragen."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "De zoekopdracht"},
+            },
+            "required": ["query"],
+        },
+    },
+}
+
+WEB_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "web_search",
+        "description": (
+            "Zoek actuele informatie op het internet. Gebruik dit voor externe, "
+            "publieke informatie die niet in de interne kennisbank staat."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "De zoekopdracht"},
+                "deep": {
+                    "type": "boolean",
+                    "description": "True voor diepgaand onderzoek met meerdere queries, False voor een snelle zoekactie",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+}
+
+AGENT_TOOLS = [KNOWLEDGE_TOOL, WEB_TOOL, PYTHON_TOOL]
+
+
+async def _execute_agent_tool(name: str, args: dict) -> str:
+    if name == "search_kennisbank":
+        results = await _knowledge.search(args.get("query", ""), limit=5)
+        if not results:
+            return "Geen resultaten gevonden in de kennisbank."
+        return "\n\n".join(f"[{r.source}]\n{r.content}" for r in results)
+
+    if name == "web_search":
+        query = args.get("query", "")
+        if args.get("deep"):
+            results, answer = await _web_research.deep_search(query)
+        else:
+            results, answer = await _web_research.web_search(query)
+        parts: list[str] = []
+        if answer:
+            parts.append(f"Samenvatting: {answer}")
+        parts.extend(
+            f"[{r.get('title', '')}]({r.get('url', '')})\n{r.get('content', '')}"
+            for r in results[:5]
+        )
+        return "\n\n".join(parts) if parts else "Geen resultaten gevonden."
+
+    if name == "run_python":
+        result = await code_runner.run_python(args.get("code", ""))
+        output = result.get("stdout", "")
+        if result.get("stderr"):
+            output += f"\nFout:\n{result['stderr']}"
+        return output or "(geen output)"
+
+    return f"Onbekende tool: {name}"
+
 
 SYSTEM_PROMPT = """Je bent de AI-assistent van bind (mens, omgeving, ingenieurs).
 Je helpt medewerkers met vragen over projecten, documenten en werkzaamheden.
@@ -167,14 +243,14 @@ async def _load_project_context(project_id: str, user_email: str) -> tuple[str |
     return project["context_prompt"], [f"[{r['filename']}]\n{r['content']}" for r in files]
 
 
-async def _resolve_system_and_model(body: ChatRequest) -> tuple[str, str]:
+async def _resolve_system_and_model(body: ChatRequest) -> tuple[str, str, bool]:
     active_model = body.model
     if body.gpt_id:
-        gpt = await get_gpt_instructions(body.gpt_id)
+        gpt = await get_gpt_data(body.gpt_id)
         if gpt:
-            system_text, active_model = gpt
-            return system_text, active_model
-    return SYSTEM_PROMPT, active_model
+            system_text, active_model, is_agent = gpt
+            return system_text, active_model, is_agent
+    return SYSTEM_PROMPT, active_model, False
 
 
 async def _build_project_context_message(project_id: str, user_email: str) -> Message | None:
@@ -191,7 +267,7 @@ async def _build_project_context_message(project_id: str, user_email: str) -> Me
 
 async def _build_messages(body: ChatRequest, user_email: str, user_name: str = "") -> tuple[list, str, list[dict]]:
     """Shared message pipeline. Returns (litellm_messages, active_model, sources)."""
-    system_text, active_model = await _resolve_system_and_model(body)
+    system_text, active_model, _ = await _resolve_system_and_model(body)
 
     messages: list = [Message(role="system", content=system_text)] + [m for m in body.messages if m.role != "image"]
     sources: list[dict] = []
@@ -315,7 +391,7 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
 
     async def generate():
         # ── 1. Model & systeemprompt ───────────────────────────────────────────
-        system_text, active_model = await _resolve_system_and_model(body)
+        system_text, active_model, is_agent = await _resolve_system_and_model(body)
 
         messages: list = [Message(role="system", content=system_text)] + [
             m for m in body.messages if m.role != "image"
@@ -472,7 +548,74 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
 
         _apply_image_attachment(litellm_messages, body)
 
-        # ── 6. Code interpreter (tool loop) ──────────────────────────────────
+        # ── 6. Agent-loop (als GPT een agent is) ─────────────────────────────
+        if is_agent:
+            yield _status("Nadenken...")
+            agent_msgs = litellm_messages.copy()
+            total_input = 0
+            total_output = 0
+
+            for _ in range(8):
+                resp = await acompletion(
+                    model=active_model,
+                    messages=agent_msgs,
+                    tools=AGENT_TOOLS,
+                    tool_choice="auto",
+                    metadata={"user_id": user.email},
+                )
+                choice = resp.choices[0]
+                if resp.usage:
+                    total_input += resp.usage.prompt_tokens or 0
+                    total_output += resp.usage.completion_tokens or 0
+
+                if choice.finish_reason == "tool_calls" and choice.message.tool_calls:
+                    agent_msgs.append({
+                        "role": "assistant",
+                        "content": choice.message.content,
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                            }
+                            for tc in choice.message.tool_calls
+                        ],
+                    })
+                    for tc in choice.message.tool_calls:
+                        name = tc.function.name
+                        try:
+                            args = json.loads(tc.function.arguments)
+                        except Exception:
+                            args = {}
+                        yield f"data: {json.dumps({'agent_tool_start': name, 'args': args})}\n\n"
+                        tool_output = await _execute_agent_tool(name, args)
+                        yield f"data: {json.dumps({'agent_tool_done': name, 'preview': tool_output[:400]})}\n\n"
+                        agent_msgs.append({
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "content": tool_output,
+                        })
+                else:
+                    content = choice.message.content or ""
+                    if content:
+                        yield f"data: {json.dumps({'content': content})}\n\n"
+                    try:
+                        agent_cost = float(completion_cost(completion_response=resp))
+                    except Exception:
+                        agent_cost = 0.0
+                    pool = get_pool()
+                    await pool.execute(
+                        "INSERT INTO usage_logs (user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5)",
+                        user.email, active_model, total_input, total_output, agent_cost,
+                    )
+                    yield f"data: {json.dumps({'done': True, 'model': active_model, 'input_tokens': total_input, 'output_tokens': total_output, 'cost_usd': agent_cost, 'sources': [], 'files': []})}\n\n"
+                    return
+
+            yield f"data: {json.dumps({'content': 'Maximaal aantal stappen bereikt.'})}\n\n"
+            yield f"data: {json.dumps({'done': True, 'model': active_model, 'input_tokens': total_input, 'output_tokens': total_output, 'cost_usd': 0.0, 'sources': [], 'files': []})}\n\n"
+            return
+
+        # ── 7. Code interpreter (tool loop) ──────────────────────────────────
         generated_files: list[dict] = []
 
         if body.use_code_interpreter:
