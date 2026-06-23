@@ -22,7 +22,7 @@
 .emptyTitle {
   font-size: 1.3rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #ff6b35 0%, #ffb86b 100%);
+  background: linear-gradient(135deg, #b68d40 0%, #e3c775 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -83,9 +83,9 @@
 
 .actionBtn:hover {
   background: #f8fafc;
-  color: #ff6b35;
-  border-color: #ff6b35;
-  box-shadow: 0 2px 6px rgba(255, 107, 53, 0.2);
+  color: #b68d40;
+  border-color: #b68d40;
+  box-shadow: 0 2px 6px rgba(182, 141, 64, 0.2);
 }
 
 .replyQuote {
@@ -99,8 +99,8 @@
 }
 
 .replyQuoteUser {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.15) 0%, rgba(255, 140, 90, 0.08) 100%);
-  border-left: 3px solid #ff6b35;
+  background: linear-gradient(135deg, rgba(182, 141, 64, 0.15) 0%, rgba(216, 180, 93, 0.08) 100%);
+  border-left: 3px solid #b68d40;
 }
 
 .replyQuoteAssistant {
@@ -135,10 +135,10 @@
 }
 
 .bubbleUser {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c5a 100%);
+  background: linear-gradient(135deg, #b68d40 0%, #d8b45d 100%);
   color: white;
   border-bottom-right-radius: 4px;
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.25);
+  box-shadow: 0 2px 8px rgba(182, 141, 64, 0.25);
 }
 
 .bubbleAssistant {
@@ -187,9 +187,9 @@
 
 .optionBtn {
   background: white;
-  border: 1.5px solid #ff6b35;
+  border: 1.5px solid #b68d40;
   border-radius: 20px;
-  color: #ff6b35;
+  color: #b68d40;
   font-size: 0.82rem;
   font-family: inherit;
   font-weight: 500;
@@ -200,9 +200,9 @@
 }
 
 .optionBtn:hover {
-  background: #ff6b35;
+  background: #b68d40;
   color: white;
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 2px 8px rgba(182, 141, 64, 0.3);
   transform: translateY(-1px);
 }
 
@@ -230,8 +230,8 @@
 
 .feedbackActive {
   opacity: 1 !important;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.15) 0%, rgba(255, 140, 90, 0.08) 100%);
-  border-color: #ff6b35;
+  background: linear-gradient(135deg, rgba(182, 141, 64, 0.15) 0%, rgba(216, 180, 93, 0.08) 100%);
+  border-color: #b68d40;
 }
 
 .feedbackBad {
@@ -251,22 +251,22 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.1) 0%, rgba(255, 140, 90, 0.05) 100%);
-  border: 1px solid #ff6b35;
+  background: linear-gradient(135deg, rgba(182, 141, 64, 0.1) 0%, rgba(216, 180, 93, 0.05) 100%);
+  border: 1px solid #b68d40;
   border-radius: 8px;
   padding: 0.4rem 0.85rem;
   cursor: pointer;
   font-family: inherit;
   font-size: 0.8rem;
-  color: #ff6b35;
+  color: #b68d40;
   transition: all 0.2s ease;
   max-width: 280px;
 }
 
 .fileChip:hover {
-  background: #ff6b35;
+  background: #b68d40;
   color: white;
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 2px 8px rgba(182, 141, 64, 0.3);
   transform: translateY(-1px);
 }
 
@@ -317,8 +317,8 @@
 
 .sourcesToggle:hover {
   background: #f1f5f9;
-  color: #ff6b35;
-  border-color: #ff6b35;
+  color: #b68d40;
+  border-color: #b68d40;
 }
 
 .sourcesList {
@@ -341,7 +341,7 @@
 .queriesLabel {
   font-size: 0.7rem;
   font-weight: 700;
-  color: #ff6b35;
+  color: #b68d40;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 0.2rem;
@@ -359,7 +359,7 @@
   font-size: 0.68rem;
   font-weight: 700;
   color: white;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c5a 100%);
+  background: linear-gradient(135deg, #b68d40 0%, #d8b45d 100%);
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -367,13 +367,13 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 1px 4px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 1px 4px rgba(182, 141, 64, 0.3);
 }
 
 .sectionDivider {
   font-size: 0.7rem;
   font-weight: 700;
-  color: #ff6b35;
+  color: #b68d40;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.3rem 0;
@@ -388,8 +388,8 @@
 }
 
 .sourceItem:hover {
-  border-color: #ff6b35;
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.1);
+  border-color: #b68d40;
+  box-shadow: 0 2px 8px rgba(182, 141, 64, 0.1);
 }
 
 .sourceItemHeader {
@@ -403,7 +403,7 @@
 .sourceTitle {
   font-size: 0.78rem;
   font-weight: 600;
-  color: #ff6b35;
+  color: #b68d40;
   text-decoration: none;
   overflow: hidden;
   white-space: nowrap;
@@ -419,12 +419,12 @@
   font-size: 0.68rem;
   font-weight: 700;
   color: white;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c5a 100%);
+  background: linear-gradient(135deg, #b68d40 0%, #d8b45d 100%);
   border: none;
   border-radius: 4px;
   padding: 0.15rem 0.4rem;
   flex-shrink: 0;
-  box-shadow: 0 1px 4px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 1px 4px rgba(182, 141, 64, 0.3);
 }
 
 .sourceSnippet {
@@ -446,8 +446,8 @@
   opacity: 0.85;
   margin-bottom: 0.4rem;
   padding: 0.25rem 0.6rem;
-  background: rgba(255, 107, 53, 0.12);
-  border: 1px solid rgba(255, 107, 53, 0.2);
+  background: rgba(182, 141, 64, 0.12);
+  border: 1px solid rgba(182, 141, 64, 0.2);
   border-radius: 6px;
   width: fit-content;
 }
@@ -471,7 +471,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ff6b35;
+  background: #b68d40;
   flex-shrink: 0;
   animation: pulse 1.4s ease-in-out infinite;
 }
@@ -503,7 +503,7 @@
 .dot {
   width: 7px;
   height: 7px;
-  background: #ff6b35;
+  background: #b68d40;
   border-radius: 50%;
   animation: bounce 1.2s ease-in-out infinite;
 }

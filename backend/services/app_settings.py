@@ -6,7 +6,6 @@ DEFAULTS: dict[str, str] = {
     "query_model": "gpt-4o-mini",
     "clarification_model": "gpt-4o-mini",
     "deep_search_results": "5",
-    "rag_chunk_count": "5",
     "max_attachment_mb": "10",
 }
 

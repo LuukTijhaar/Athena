@@ -45,6 +45,15 @@ def _same_message(a: dict, b) -> bool:
     return a.get("role") == b["role"] and a.get("content") == b["content"]
 
 
+async def _assert_project_access(conn, project_id: uuid.UUID, user: User) -> None:
+    row = await conn.fetchrow(
+        "SELECT id FROM projects WHERE id=$1 AND tenant_id=$2 AND user_email=$3",
+        project_id, user.tenant_id, user.email,
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Project niet gevonden")
+
+
 @router.get("", response_model=list[ConversationOut])
 async def list_conversations(
     project_id: str | None = None,
@@ -53,13 +62,23 @@ async def list_conversations(
     pool = get_pool()
     if project_id:
         rows = await pool.fetch(
-            "SELECT id, title, project_id, created_at, updated_at FROM conversations WHERE user_email=$1 AND project_id=$2 ORDER BY updated_at DESC LIMIT 50",
-            user.email, uuid.UUID(project_id),
+            """
+            SELECT id, title, project_id, created_at, updated_at
+            FROM conversations
+            WHERE tenant_id=$1 AND user_email=$2 AND project_id=$3
+            ORDER BY updated_at DESC LIMIT 50
+            """,
+            user.tenant_id, user.email, uuid.UUID(project_id),
         )
     else:
         rows = await pool.fetch(
-            "SELECT id, title, project_id, created_at, updated_at FROM conversations WHERE user_email=$1 ORDER BY updated_at DESC LIMIT 50",
-            user.email,
+            """
+            SELECT id, title, project_id, created_at, updated_at
+            FROM conversations
+            WHERE tenant_id=$1 AND user_email=$2
+            ORDER BY updated_at DESC LIMIT 50
+            """,
+            user.tenant_id, user.email,
         )
     return [ConversationOut(id=str(r["id"]), title=r["title"], project_id=str(r["project_id"]) if r["project_id"] else None, created_at=r["created_at"], updated_at=r["updated_at"]) for r in rows]
 
@@ -68,8 +87,12 @@ async def list_conversations(
 async def get_conversation(conversation_id: str, user: User = Depends(get_current_user)) -> ConversationDetail:
     pool = get_pool()
     conv = await pool.fetchrow(
-        "SELECT id, title, project_id, created_at, updated_at FROM conversations WHERE id=$1 AND user_email=$2",
-        uuid.UUID(conversation_id), user.email,
+        """
+        SELECT id, title, project_id, created_at, updated_at
+        FROM conversations
+        WHERE id=$1 AND tenant_id=$2 AND user_email=$3
+        """,
+        uuid.UUID(conversation_id), user.tenant_id, user.email,
     )
     if not conv:
         raise HTTPException(status_code=404, detail="Gesprek niet gevonden")
@@ -94,17 +117,23 @@ async def save_conversation(body: SaveRequest, user: User = Depends(get_current_
     async with pool.acquire() as conn:
         project_uuid = uuid.UUID(body.project_id) if body.project_id else None
         async with conn.transaction():
+            if project_uuid:
+                await _assert_project_access(conn, project_uuid, user)
             if body.conversation_id:
                 conv_id = uuid.UUID(body.conversation_id)
                 existing_conv = await conn.fetchrow(
-                    "SELECT id FROM conversations WHERE id=$1 AND user_email=$2",
-                    conv_id, user.email,
+                    "SELECT id FROM conversations WHERE id=$1 AND tenant_id=$2 AND user_email=$3",
+                    conv_id, user.tenant_id, user.email,
                 )
                 if not existing_conv:
                     raise HTTPException(status_code=404, detail="Gesprek niet gevonden")
                 await conn.execute(
-                    "UPDATE conversations SET title=$1, project_id=$2, updated_at=now() WHERE id=$3 AND user_email=$4",
-                    body.title, project_uuid, conv_id, user.email,
+                    """
+                    UPDATE conversations
+                    SET title=$1, project_id=$2, updated_at=now()
+                    WHERE id=$3 AND tenant_id=$4 AND user_email=$5
+                    """,
+                    body.title, project_uuid, conv_id, user.tenant_id, user.email,
                 )
                 existing_messages = await conn.fetch(
                     "SELECT role, content FROM messages WHERE conversation_id=$1 ORDER BY created_at ASC",
@@ -112,8 +141,11 @@ async def save_conversation(body: SaveRequest, user: User = Depends(get_current_
                 )
             else:
                 row = await conn.fetchrow(
-                    "INSERT INTO conversations (user_email, title, project_id) VALUES ($1, $2, $3) RETURNING id",
-                    user.email, body.title, project_uuid,
+                    """
+                    INSERT INTO conversations (tenant_id, user_email, title, project_id)
+                    VALUES ($1, $2, $3, $4) RETURNING id
+                    """,
+                    user.tenant_id, user.email, body.title, project_uuid,
                 )
                 conv_id = row["id"]
                 existing_messages = []
@@ -136,8 +168,12 @@ async def save_conversation(body: SaveRequest, user: User = Depends(get_current_
                 )
 
     row = await pool.fetchrow(
-        "SELECT id, title, project_id, created_at, updated_at FROM conversations WHERE id=$1",
-        conv_id,
+        """
+        SELECT id, title, project_id, created_at, updated_at
+        FROM conversations
+        WHERE id=$1 AND tenant_id=$2 AND user_email=$3
+        """,
+        conv_id, user.tenant_id, user.email,
     )
     return ConversationOut(id=str(row["id"]), title=row["title"], project_id=str(row["project_id"]) if row["project_id"] else None, created_at=row["created_at"], updated_at=row["updated_at"])
 
@@ -149,8 +185,12 @@ async def generate_title(
 ) -> ConversationOut:
     pool = get_pool()
     conv = await pool.fetchrow(
-        "SELECT id, title, project_id, created_at, updated_at FROM conversations WHERE id=$1 AND user_email=$2",
-        uuid.UUID(conversation_id), user.email,
+        """
+        SELECT id, title, project_id, created_at, updated_at
+        FROM conversations
+        WHERE id=$1 AND tenant_id=$2 AND user_email=$3
+        """,
+        uuid.UUID(conversation_id), user.tenant_id, user.email,
     )
     if not conv:
         raise HTTPException(404, "Gesprek niet gevonden")
@@ -190,12 +230,16 @@ async def generate_title(
         title = first_user[:50]
 
     await pool.execute(
-        "UPDATE conversations SET title=$1, updated_at=now() WHERE id=$2",
-        title, uuid.UUID(conversation_id),
+        "UPDATE conversations SET title=$1, updated_at=now() WHERE id=$2 AND tenant_id=$3 AND user_email=$4",
+        title, uuid.UUID(conversation_id), user.tenant_id, user.email,
     )
     row = await pool.fetchrow(
-        "SELECT id, title, project_id, created_at, updated_at FROM conversations WHERE id=$1",
-        uuid.UUID(conversation_id),
+        """
+        SELECT id, title, project_id, created_at, updated_at
+        FROM conversations
+        WHERE id=$1 AND tenant_id=$2 AND user_email=$3
+        """,
+        uuid.UUID(conversation_id), user.tenant_id, user.email,
     )
     return ConversationOut(
         id=str(row["id"]), title=row["title"],
@@ -223,20 +267,20 @@ async def submit_feedback(
         """
         SELECT m.id FROM messages m
         JOIN conversations c ON c.id = m.conversation_id
-        WHERE m.id=$1 AND c.id=$2 AND c.user_email=$3
+        WHERE m.id=$1 AND c.id=$2 AND c.user_email=$3 AND c.tenant_id=$4
         """,
-        uuid.UUID(message_id), uuid.UUID(conversation_id), user.email,
+        uuid.UUID(message_id), uuid.UUID(conversation_id), user.email, user.tenant_id,
     )
     if not row:
         raise HTTPException(404, "Bericht niet gevonden")
     await pool.execute(
         """
-        INSERT INTO message_feedback (message_id, user_email, rating)
-        VALUES ($1, $2, $3)
+        INSERT INTO message_feedback (tenant_id, message_id, user_email, rating)
+        VALUES ($1, $2, $3, $4)
         ON CONFLICT (message_id, user_email)
         DO UPDATE SET rating=EXCLUDED.rating, created_at=now()
         """,
-        uuid.UUID(message_id), user.email, body.rating,
+        user.tenant_id, uuid.UUID(message_id), user.email, body.rating,
     )
     return {"ok": True}
 
@@ -245,7 +289,7 @@ async def submit_feedback(
 async def delete_conversation(conversation_id: str, user: User = Depends(get_current_user)) -> dict:
     pool = get_pool()
     await pool.execute(
-        "DELETE FROM conversations WHERE id=$1 AND user_email=$2",
-        uuid.UUID(conversation_id), user.email,
+        "DELETE FROM conversations WHERE id=$1 AND tenant_id=$2 AND user_email=$3",
+        uuid.UUID(conversation_id), user.tenant_id, user.email,
     )
     return {"deleted": conversation_id}

@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-app = FastAPI(title="bind code-runner")
+app = FastAPI(title="Athena code-runner")
 
 MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 MB per bestand
 MAX_TOTAL_SIZE = 50 * 1024 * 1024  # 50 MB totaal

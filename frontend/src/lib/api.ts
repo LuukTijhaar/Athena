@@ -227,29 +227,6 @@ export async function extractDocument(
   return res.json();
 }
 
-export async function uploadDocument(
-  token: string,
-  file: File,
-  collection = "BindKennisbank",
-): Promise<{ chunks_indexed: number; source: string; collection: string }> {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("collection", collection);
-
-  const res = await fetch(`${BASE}/documents/upload`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  });
-
-  if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`${res.status}: ${detail}`);
-  }
-
-  return res.json();
-}
-
 export interface ModelStats {
   model: string;
   calls: number;
@@ -468,15 +445,4 @@ export async function runWorkflow(
       }
     }
   }
-}
-
-export async function searchDocuments(
-  token: string,
-  query: string,
-  collection = "BindKennisbank",
-): Promise<{ results: Array<{ content: string; source: string; score: number }> }> {
-  return fetchWithAuth("/documents/search", token, {
-    method: "POST",
-    body: JSON.stringify({ query, collection, limit: 5 }),
-  });
 }

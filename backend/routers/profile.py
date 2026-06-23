@@ -11,6 +11,7 @@ router = APIRouter(prefix="/profile", tags=["profile"])
 
 
 class UserProfileOut(BaseModel):
+    tenant_id: str
     user_email: str
     display_name: str | None = None
     field_of_work: str | None = None
@@ -31,7 +32,7 @@ class UserProfileUpdate(BaseModel):
 
 @router.get("/me", response_model=UserProfileOut)
 async def get_my_profile(user: User = Depends(get_current_user)) -> dict:
-    profile = await get_or_create_profile(user.email, user.name)
+    profile = await get_or_create_profile(user.email, user.name, user.tenant_id)
     return serialize_profile(profile)
 
 
@@ -40,5 +41,5 @@ async def update_my_profile(
     body: UserProfileUpdate,
     user: User = Depends(get_current_user),
 ) -> dict:
-    profile = await update_profile(user.email, user.name, body.model_dump(exclude_unset=True))
+    profile = await update_profile(user.email, user.name, user.tenant_id, body.model_dump(exclude_unset=True))
     return serialize_profile(profile)

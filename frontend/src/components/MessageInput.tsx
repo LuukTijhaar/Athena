@@ -77,7 +77,7 @@ export default function MessageInput({
     }
   };
 
-  const replyLabel = replyingTo?.role === "user" ? "Jij" : "baind AI";
+  const replyLabel = replyingTo?.role === "user" ? "Jij" : "Athena";
   const replyPreview = replyingTo ? (replyingTo.content.length > 100 ? replyingTo.content.slice(0, 100) + "…" : replyingTo.content) : "";
 
   return (

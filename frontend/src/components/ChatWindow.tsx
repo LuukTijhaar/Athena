@@ -78,7 +78,6 @@ export default function ChatWindow() {
   const [activeGpt, setActiveGpt] = useState<Gpt | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [model, setModel] = useState<ModelId>("gpt-4o");
-  const [useRag, setUseRag] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sidebarLoading, setSidebarLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -374,7 +373,7 @@ export default function ChatWindow() {
     const title = activeId ? (conversations.find((c) => c.id === activeId)?.title ?? "gesprek") : "gesprek";
     const lines = messages
       .filter((m) => m.role === "user" || m.role === "assistant")
-      .map((m) => `**${m.role === "user" ? "Jij" : "baind AI"}**\n\n${m.content}`)
+      .map((m) => `**${m.role === "user" ? "Jij" : "Athena"}**\n\n${m.content}`)
       .join("\n\n---\n\n");
     const blob = new Blob([`# ${title}\n\n${lines}`], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -477,7 +476,6 @@ export default function ChatWindow() {
       const chatBody = {
         messages: apiMessages,
         model,
-        use_rag: useRag,
         use_web_search: useWebSearch && !useDeepSearch,
         deep_search: useDeepSearch,
         use_code_interpreter: useCodeInterpreter,
@@ -764,15 +762,7 @@ export default function ChatWindow() {
                 <option key={m.id} value={m.id}>{m.label}</option>
               ))}
             </select>
-            <label className={s.ragToggle}>
-              <input
-                type="checkbox"
-                checked={useRag}
-                onChange={(e) => setUseRag(e.target.checked)}
-              />
-              Kennisbank
-            </label>
-            <label className={`${s.ragToggle} ${useWebSearch && !useDeepSearch ? s.webToggleActive : ""}`}>
+            <label className={`${s.optionToggle} ${useWebSearch && !useDeepSearch ? s.webToggleActive : ""}`}>
               <input
                 type="checkbox"
                 checked={useWebSearch && !useDeepSearch}

@@ -1,22 +1,22 @@
 :root {
-  --color-primary: #ff6b35;
-  --color-primary-light: #ff8c5a;
-  --color-primary-dark: #e55d2a;
-  --color-secondary: #001a33;
-  --color-secondary-light: #0a2342;
+  --color-primary: #b68d40;
+  --color-primary-light: #d8b45d;
+  --color-primary-dark: #8a6427;
+  --color-secondary: #182033;
+  --color-secondary-light: #22304a;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
   --color-bg: #f8fafc;
   --color-border: #e2e8f0;
   --color-dark-bg: #0a1428;
-  --color-dark-border: rgba(255, 107, 53, 0.1);
+  --color-dark-border: rgba(182, 141, 64, 0.1);
   
   --transition-base: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-fast: 0.15s ease;
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.08);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --shadow-accent: 0 4px 12px rgba(255, 107, 53, 0.25);
+  --shadow-accent: 0 4px 12px rgba(182, 141, 64, 0.25);
 }
 
 *,

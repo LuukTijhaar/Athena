@@ -9,8 +9,6 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Message]
     model: str
-    use_rag: bool = False
-    rag_collection: str = "BindKennisbank"
     attachment_text: str | None = None
     attachment_name: str | None = None
     attachment_image: str | None = None  # base64

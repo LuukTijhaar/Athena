@@ -4,6 +4,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from config import settings
 from auth import get_current_user
 from models.user import User
 from services import app_settings
@@ -11,29 +12,33 @@ from services.db import get_pool
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
-# l.tijhaar@binddd.nl is altijd admin, ongeacht de database
-BOOTSTRAP_ADMINS = {"l.tijhaar@binddd.nl"}
+BOOTSTRAP_ADMINS = {
+    email.strip().lower()
+    for email in settings.bootstrap_admin_emails.split(",")
+    if email.strip()
+}
 ROLES = ("gebruiker", "management", "admin")
 
 
-async def _get_role(email: str) -> str:
+async def _get_role(email: str, tenant_id: str) -> str:
     if email.lower() in BOOTSTRAP_ADMINS:
         return "admin"
     pool = get_pool()
     row = await pool.fetchrow(
-        "SELECT role FROM user_roles WHERE user_email = $1", email.lower()
+        "SELECT role FROM user_roles WHERE tenant_id=$1 AND user_email=$2",
+        tenant_id, email.lower(),
     )
     return row["role"] if row else "gebruiker"
 
 
 async def require_admin(user: User = Depends(get_current_user)) -> User:
-    if await _get_role(user.email) != "admin":
+    if await _get_role(user.email, user.tenant_id) != "admin":
         raise HTTPException(403, "Geen beheerderstoegang")
     return user
 
 
 async def require_management(user: User = Depends(get_current_user)) -> User:
-    role = await _get_role(user.email)
+    role = await _get_role(user.email, user.tenant_id)
     if role not in ("management", "admin"):
         raise HTTPException(403, "Geen toegang")
     return user
@@ -47,7 +52,7 @@ class MyRole(BaseModel):
 
 @router.get("/me", response_model=MyRole)
 async def my_role(user: User = Depends(get_current_user)) -> MyRole:
-    return MyRole(role=await _get_role(user.email))
+    return MyRole(role=await _get_role(user.email, user.tenant_id))
 
 
 # ── Usage ────────────────────────────────────────────────────────────────────
@@ -90,7 +95,7 @@ def _period_start(period: str, now: datetime) -> datetime:
 @router.get("/usage", response_model=AdminUsageSummary)
 async def all_usage(
     period: str = Query(default="month", pattern="^(week|month|year|all)$"),
-    _: User = Depends(require_management),
+    actor: User = Depends(require_management),
 ) -> AdminUsageSummary:
     pool = get_pool()
     start = _period_start(period, datetime.now(timezone.utc))
@@ -103,11 +108,11 @@ async def all_usage(
                SUM(output_tokens)  AS output_tokens,
                SUM(cost_usd)       AS cost_usd
         FROM usage_logs
-        WHERE created_at >= $1
+        WHERE tenant_id=$1 AND created_at >= $2
         GROUP BY user_email, model
         ORDER BY user_email, cost_usd DESC
         """,
-        start,
+        actor.tenant_id, start,
     )
 
     by_user: dict[str, UserUsage] = {}
@@ -166,7 +171,7 @@ class FeedbackSummary(BaseModel):
 @router.get("/feedback", response_model=FeedbackSummary)
 async def get_feedback(
     period: str = Query(default="month", pattern="^(week|month|year|all)$"),
-    _: User = Depends(require_management),
+    actor: User = Depends(require_management),
 ) -> FeedbackSummary:
     pool = get_pool()
     start = _period_start(period, datetime.now(timezone.utc))
@@ -178,9 +183,9 @@ async def get_feedback(
             COUNT(*) FILTER (WHERE rating = 1)   AS positive,
             COUNT(*) FILTER (WHERE rating = -1)  AS negative
         FROM message_feedback
-        WHERE created_at >= $1
+        WHERE tenant_id=$1 AND created_at >= $2
         """,
-        start,
+        actor.tenant_id, start,
     )
 
     total = stats_row["total"] or 0
@@ -192,11 +197,11 @@ async def get_feedback(
         SELECT f.message_id, f.user_email, f.rating, m.content, f.created_at
         FROM message_feedback f
         JOIN messages m ON m.id = f.message_id
-        WHERE f.rating = -1 AND f.created_at >= $1
+        WHERE f.tenant_id=$1 AND f.rating = -1 AND f.created_at >= $2
         ORDER BY f.created_at DESC
         LIMIT 20
         """,
-        start,
+        actor.tenant_id, start,
     )
 
     return FeedbackSummary(
@@ -239,9 +244,11 @@ async def list_users(actor: User = Depends(require_management)) -> list[UserWith
         SELECT p.user_email, p.display_name,
                COALESCE(r.role, 'gebruiker') AS role
         FROM user_profiles p
-        LEFT JOIN user_roles r ON r.user_email = p.user_email
+        LEFT JOIN user_roles r ON r.tenant_id = p.tenant_id AND r.user_email = p.user_email
+        WHERE p.tenant_id=$1
         ORDER BY p.user_email
-        """
+        """,
+        actor.tenant_id,
     )
     result = [
         UserWithRole(
@@ -263,30 +270,31 @@ async def set_role(
     if body.role not in ROLES:
         raise HTTPException(422, f"Ongeldige rol: {body.role}")
 
-    actor_role = await _get_role(actor.email)
+    actor_role = await _get_role(actor.email, actor.tenant_id)
 
     # management mag geen admin aanwijzen
     if body.role == "admin" and actor_role != "admin":
         raise HTTPException(403, "Alleen een admin kan de admin-rol toewijzen")
 
     # management mag geen andere admins aanpassen
-    target_role = await _get_role(email)
+    target_role = await _get_role(email, actor.tenant_id)
     if target_role == "admin" and actor_role != "admin":
         raise HTTPException(403, "Alleen een admin kan een admin-rol wijzigen")
 
     pool = get_pool()
     await pool.execute(
         """
-        INSERT INTO user_roles (user_email, role, assigned_by, updated_at)
-        VALUES ($1, $2, $3, now())
-        ON CONFLICT (user_email) DO UPDATE
+        INSERT INTO user_roles (tenant_id, user_email, role, assigned_by, updated_at)
+        VALUES ($1, $2, $3, $4, now())
+        ON CONFLICT (tenant_id, user_email) DO UPDATE
             SET role=EXCLUDED.role, assigned_by=EXCLUDED.assigned_by, updated_at=now()
         """,
-        email.lower(), body.role, actor.email.lower(),
+        actor.tenant_id, email.lower(), body.role, actor.email.lower(),
     )
 
     row = await pool.fetchrow(
-        "SELECT display_name FROM user_profiles WHERE user_email=$1", email.lower()
+        "SELECT display_name FROM user_profiles WHERE tenant_id=$1 AND user_email=$2",
+        actor.tenant_id, email.lower(),
     )
     return UserWithRole(
         user_email=email.lower(),

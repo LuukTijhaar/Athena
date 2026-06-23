@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #001a33 0%, #0a2342 25%, #1a3a52 50%, #ff6b35 100%);
+  background: linear-gradient(135deg, #182033 0%, #22304a 25%, #2f4f4f 50%, #b68d40 100%);
   position: relative;
   overflow: hidden;
 }
@@ -12,7 +12,7 @@
   position: absolute;
   width: 800px;
   height: 800px;
-  background: radial-gradient(circle, rgba(255, 107, 53, 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(182, 141, 64, 0.15) 0%, transparent 70%);
   top: -200px;
   right: -200px;
   pointer-events: none;
@@ -53,7 +53,7 @@
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.8px;
-  background: linear-gradient(135deg, #001a33 0%, #ff6b35 100%);
+  background: linear-gradient(135deg, #182033 0%, #b68d40 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -62,13 +62,13 @@
 .wordmarkAi {
   font-size: 0.65rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c5a 100%);
+  background: linear-gradient(135deg, #b68d40 0%, #d8b45d 100%);
   color: white;
   padding: 0.25rem 0.55rem;
   border-radius: 8px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 2px 8px rgba(182, 141, 64, 0.3);
 }
 
 .tagline {
@@ -82,7 +82,7 @@
 .button {
   width: 100%;
   padding: 0.9rem 1.5rem;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c5a 100%);
+  background: linear-gradient(135deg, #b68d40 0%, #d8b45d 100%);
   color: white;
   border: none;
   border-radius: 12px;
@@ -90,18 +90,18 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 4px 12px rgba(182, 141, 64, 0.3);
 }
 
 .button:hover {
-  background: linear-gradient(135deg, #e55d2a 0%, #ff7d4a 100%);
+  background: linear-gradient(135deg, #8a6427 0%, #c49a46 100%);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 6px 20px rgba(182, 141, 64, 0.4);
 }
 
 .button:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.2);
+  box-shadow: 0 2px 8px rgba(182, 141, 64, 0.2);
 }
 
 .footer {

@@ -3,13 +3,13 @@ services:
     image: postgres:16-alpine
     container_name: postgres-db
     environment:
-      POSTGRES_DB: aibind
-      POSTGRES_USER: aibind
-      POSTGRES_PASSWORD: aibind
+      POSTGRES_DB: athena
+      POSTGRES_USER: athena
+      POSTGRES_PASSWORD: athena
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - athena_postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
 
   code-runner:
@@ -35,4 +35,4 @@ networks:
     internal: false  # zet op true in productie voor volledige netwerk-isolatie
 
 volumes:
-  postgres_data:
+  athena_postgres_data:

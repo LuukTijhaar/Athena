@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="bind AI Platform",
+    title="Athena AI Platform",
     version="0.1.0",
     lifespan=lifespan,
 )

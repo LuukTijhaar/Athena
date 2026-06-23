@@ -10,9 +10,6 @@ from pydantic import BaseModel
 from auth import get_current_user
 from models.user import User
 from services.db import get_pool
-from services.domains.knowledge import KnowledgeDomain
-
-_knowledge = KnowledgeDomain()
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -88,8 +85,12 @@ async def _save_steps(conn: Any, workflow_id: uuid.UUID, steps: list[WorkflowSte
 async def list_workflows(user: User = Depends(get_current_user)) -> list[dict]:
     pool = get_pool()
     rows = await pool.fetch(
-        "SELECT * FROM workflows WHERE is_shared=true OR creator_email=$1 ORDER BY created_at DESC",
-        user.email,
+        """
+        SELECT * FROM workflows
+        WHERE tenant_id=$1 AND (is_shared=true OR creator_email=$2)
+        ORDER BY created_at DESC
+        """,
+        user.tenant_id, user.email,
     )
     return [_row_to_out(r) for r in rows]
 
@@ -100,9 +101,9 @@ async def create_workflow(body: WorkflowIn, user: User = Depends(get_current_use
     async with pool.acquire() as conn:
         async with conn.transaction():
             row = await conn.fetchrow(
-                """INSERT INTO workflows (creator_email, name, description, color, is_shared, inputs)
-                   VALUES ($1, $2, $3, $4, $5, $6) RETURNING *""",
-                user.email, body.name, body.description, body.color, body.is_shared,
+                """INSERT INTO workflows (tenant_id, creator_email, name, description, color, is_shared, inputs)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *""",
+                user.tenant_id, user.email, body.name, body.description, body.color, body.is_shared,
                 json.dumps([i.model_dump() for i in body.inputs]),
             )
             steps = await _save_steps(conn, row["id"], body.steps)
@@ -115,8 +116,11 @@ async def create_workflow(body: WorkflowIn, user: User = Depends(get_current_use
 async def get_workflow(workflow_id: str, user: User = Depends(get_current_user)) -> dict:
     pool = get_pool()
     row = await pool.fetchrow(
-        "SELECT * FROM workflows WHERE id=$1 AND (is_shared=true OR creator_email=$2)",
-        uuid.UUID(workflow_id), user.email,
+        """
+        SELECT * FROM workflows
+        WHERE id=$1 AND tenant_id=$2 AND (is_shared=true OR creator_email=$3)
+        """,
+        uuid.UUID(workflow_id), user.tenant_id, user.email,
     )
     if not row:
         raise HTTPException(404, "Workflow niet gevonden")
@@ -139,10 +143,10 @@ async def update_workflow(
             row = await conn.fetchrow(
                 """UPDATE workflows
                    SET name=$1, description=$2, color=$3, is_shared=$4, inputs=$5
-                   WHERE id=$6 AND creator_email=$7 RETURNING *""",
+                   WHERE id=$6 AND tenant_id=$7 AND creator_email=$8 RETURNING *""",
                 body.name, body.description, body.color, body.is_shared,
                 json.dumps([i.model_dump() for i in body.inputs]),
-                uuid.UUID(workflow_id), user.email,
+                uuid.UUID(workflow_id), user.tenant_id, user.email,
             )
             if not row:
                 raise HTTPException(403, "Niet toegestaan of niet gevonden")
@@ -158,10 +162,12 @@ async def update_workflow(
 @router.delete("/{workflow_id}")
 async def delete_workflow(workflow_id: str, user: User = Depends(get_current_user)) -> dict:
     pool = get_pool()
-    await pool.execute(
-        "DELETE FROM workflows WHERE id=$1 AND creator_email=$2",
-        uuid.UUID(workflow_id), user.email,
+    result = await pool.execute(
+        "DELETE FROM workflows WHERE id=$1 AND tenant_id=$2 AND creator_email=$3",
+        uuid.UUID(workflow_id), user.tenant_id, user.email,
     )
+    if result == "DELETE 0":
+        raise HTTPException(404, "Workflow niet gevonden of geen toegang")
     return {"deleted": workflow_id}
 
 
@@ -171,8 +177,11 @@ async def run_workflow(
 ) -> StreamingResponse:
     pool = get_pool()
     wf_row = await pool.fetchrow(
-        "SELECT * FROM workflows WHERE id=$1 AND (is_shared=true OR creator_email=$2)",
-        uuid.UUID(workflow_id), user.email,
+        """
+        SELECT * FROM workflows
+        WHERE id=$1 AND tenant_id=$2 AND (is_shared=true OR creator_email=$3)
+        """,
+        uuid.UUID(workflow_id), user.tenant_id, user.email,
     )
     if not wf_row:
         raise HTTPException(404, "Workflow niet gevonden")
@@ -208,15 +217,6 @@ async def run_workflow(
             if accumulated:
                 prev = "\n\n".join(f"Stap {j + 1}:\n{out}" for j, out in enumerate(accumulated))
                 system_parts.append(f"\n\n---\nVorige stappen:\n{prev}")
-
-            if "rag" in tools and user_context:
-                try:
-                    results = await _knowledge.search(user_context[:400], collection="BindKennisbank", limit=3)
-                    if results:
-                        chunks = "\n\n".join(f"[{r.source}] {r.content}" for r in results)
-                        system_parts.append(f"\n\n---\nKennisbank:\n{chunks}")
-                except Exception:
-                    pass
 
             messages = [
                 {"role": "system", "content": "".join(system_parts)},

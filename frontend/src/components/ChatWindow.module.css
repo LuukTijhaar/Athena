@@ -70,15 +70,15 @@
 }
 
 .select:hover {
-  border-color: #ff6b35;
+  border-color: #b68d40;
 }
 
 .select:focus {
-  border-color: #ff6b35;
-  box-shadow: 0 0 8px rgba(255, 107, 53, 0.2);
+  border-color: #b68d40;
+  box-shadow: 0 0 8px rgba(182, 141, 64, 0.2);
 }
 
-.ragToggle {
+.optionToggle {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -88,20 +88,20 @@
   user-select: none;
 }
 
-.ragToggle input[type="checkbox"] {
-  accent-color: #ff6b35;
+.optionToggle input[type="checkbox"] {
+  accent-color: #b68d40;
   width: 15px;
   height: 15px;
   cursor: pointer;
 }
 
 .webToggleActive {
-  color: #ff6b35;
+  color: #b68d40;
   font-weight: 600;
 }
 
 .webToggleActive input[type="checkbox"] {
-  accent-color: #ff6b35;
+  accent-color: #b68d40;
 }
 
 .imageModeBtn {
@@ -118,15 +118,15 @@
 }
 
 .imageModeBtn:hover {
-  border-color: #ff6b35;
-  color: #ff6b35;
-  background: rgba(255, 107, 53, 0.05);
+  border-color: #b68d40;
+  color: #b68d40;
+  background: rgba(182, 141, 64, 0.05);
 }
 
 .imageModeBtnActive {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.1) 0%, rgba(255, 140, 90, 0.05) 100%);
-  border-color: #ff6b35;
-  color: #ff6b35;
+  background: linear-gradient(135deg, rgba(182, 141, 64, 0.1) 0%, rgba(216, 180, 93, 0.05) 100%);
+  border-color: #b68d40;
+  color: #b68d40;
   font-weight: 600;
 }
 
@@ -138,9 +138,9 @@
 }
 
 .deepSearchActive {
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.1) 0%, rgba(255, 140, 90, 0.05) 100%);
-  border-color: #ff6b35;
-  color: #ff6b35;
+  background: linear-gradient(135deg, rgba(182, 141, 64, 0.1) 0%, rgba(216, 180, 93, 0.05) 100%);
+  border-color: #b68d40;
+  color: #b68d40;
   font-weight: 600;
 }
 
@@ -158,16 +158,16 @@
 }
 
 .usageBtn:hover {
-  border-color: #ff6b35;
-  color: #ff6b35;
-  background: rgba(255, 107, 53, 0.05);
+  border-color: #b68d40;
+  color: #b68d40;
+  background: rgba(182, 141, 64, 0.05);
 }
 
 .dropOverlay {
   position: absolute;
   inset: 0;
-  background: rgba(255, 107, 53, 0.08);
-  border: 2.5px dashed #ff6b35;
+  background: rgba(182, 141, 64, 0.08);
+  border: 2.5px dashed #b68d40;
   border-radius: 0;
   z-index: 50;
   display: flex;
@@ -182,13 +182,13 @@
   align-items: center;
   gap: 0.6rem;
   background: #ffffff;
-  border: 2px solid #ff6b35;
+  border: 2px solid #b68d40;
   border-radius: 16px;
   padding: 2rem 3rem;
   font-size: 1rem;
   font-weight: 600;
-  color: #ff6b35;
-  box-shadow: 0 4px 24px rgba(255, 107, 53, 0.15);
+  color: #b68d40;
+  box-shadow: 0 4px 24px rgba(182, 141, 64, 0.15);
 }
 
 .dropIcon {
@@ -228,8 +228,8 @@
 }
 
 .hamburger:hover {
-  color: #ff6b35;
-  background: rgba(255, 107, 53, 0.1);
+  color: #b68d40;
+  background: rgba(182, 141, 64, 0.1);
 }
 
 @media (max-width: 768px) {

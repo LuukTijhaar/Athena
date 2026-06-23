@@ -110,14 +110,12 @@ function SearchDetails({ queries, sources }: { queries?: string[]; sources?: Sou
 }
 
 function toolLabel(tool: string): string {
-  if (tool === "search_kennisbank") return "Kennisbank";
   if (tool === "web_search") return "Web";
   if (tool === "run_python") return "Python";
   return tool;
 }
 
 function toolIcon(tool: string): string {
-  if (tool === "search_kennisbank") return "🔍";
   if (tool === "web_search") return "🌐";
   if (tool === "run_python") return "🐍";
   return "🔧";
@@ -238,8 +236,8 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
     return (
       <div className={s.list} ref={listRef} onScroll={handleScroll}>
         <div className={s.empty}>
-          <span className={s.emptyTitle}>baind AI</span>
-          <span>Stel een vraag of zoek in de kennisbank.</span>
+          <span className={s.emptyTitle}>Athena</span>
+          <span>Stel een vraag of start een projectgesprek.</span>
         </div>
       </div>
     );
@@ -279,7 +277,7 @@ export default function MessageList({ messages, loading, loadingStatus, onReply,
                 {msg.replyTo && (
                   <div className={`${s.replyQuote} ${isUser ? s.replyQuoteUser : s.replyQuoteAssistant}`}>
                     <span className={s.replyQuoteLabel}>
-                      {msg.replyTo.role === "user" ? "Jij" : "baind AI"}
+                      {msg.replyTo.role === "user" ? "Jij" : "Athena"}
                     </span>
                     <span className={s.replyQuoteText}>{truncate(msg.replyTo.content)}</span>
                   </div>

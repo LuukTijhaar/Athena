@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import type { Conversation, Gpt, Project, Workflow, WorkflowPayload } from "@/types/chat";
 import { getWorkflow } from "@/lib/api";
-import DocumentUpload from "./DocumentUpload";
 import GptFormModal from "./GptFormModal";
 import ProjectPanel from "./ProjectPanel";
 import WorkflowFormModal from "./WorkflowFormModal";
@@ -86,8 +85,7 @@ export default function ConversationSidebar({
   return (
     <aside className={s.sidebar}>
       <div className={s.logo}>
-        <span className={s.logoBind}>baind</span>
-        <span className={s.logoAi}>AI</span>
+        <span className={s.logoBind}>Athena</span>
       </div>
 
       <button className={s.newBtn} onClick={onNew}>
@@ -340,8 +338,6 @@ export default function ConversationSidebar({
           ))}
         </div>
       )}
-
-      <DocumentUpload getToken={getToken} />
 
       {gptForm.open && (
         <GptFormModal

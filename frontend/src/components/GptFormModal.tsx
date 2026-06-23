@@ -148,7 +148,7 @@ export default function GptFormModal({ initial, userEmail, onSave, onClose }: Pr
 
           <label className={s.checkboxRow}>
             <input type="checkbox" checked={isAgent} onChange={(e) => setIsAgent(e.target.checked)} />
-            Agent-modus — kan zelfstandig kennisbank, web en Python aanroepen
+            Agent-modus — kan zelfstandig web en Python aanroepen
           </label>
 
           {/* ── Rapporttemplate ── */}

@@ -17,6 +17,7 @@ build/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.pyre/
 htmlcov/
 .coverage
 .coverage.*
@@ -29,14 +30,19 @@ env/
 # ── Node / Next.js ────────────────────────────────────────────────────────────
 node_modules/
 frontend/node_modules/
+.npm-cache/
+frontend/.npm-cache/
 .next/
 frontend/.next/
 out/
 frontend/out/
+coverage/
+frontend/coverage/
 
 # Next.js gegenereerde types & build-artefacten
 frontend/next-env.d.ts
 frontend/tsconfig.tsbuildinfo
+frontend/.vercel/
 
 # ── Editors & OS ─────────────────────────────────────────────────────────────
 .DS_Store

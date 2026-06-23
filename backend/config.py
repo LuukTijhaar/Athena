@@ -12,18 +12,17 @@ class Settings(BaseSettings):
     azure_tenant_id: str
     azure_client_id: str
     azure_client_secret: str
+    default_tenant_id: str = ""
+    bootstrap_admin_emails: str = ""
 
     anthropic_api_key: str = ""
     openai_api_key: str = ""
     gemini_api_key: str = ""
 
-    weaviate_url: str = "http://localhost:8080"
-    weaviate_api_key: str = ""
-
     tavily_api_key: str = ""
     code_runner_url: str = "http://localhost:8081"
 
-    database_url: str = "postgresql://postgres:postgres@localhost:5432/aibind"
+    database_url: str = "postgresql://athena:athena@localhost:5432/athena"
 
     environment: str = "development"
     log_level: str = "INFO"

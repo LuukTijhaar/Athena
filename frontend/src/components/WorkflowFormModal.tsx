@@ -7,7 +7,6 @@ import s from "./WorkflowFormModal.module.css";
 
 const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2", "#db2777"];
 const TOOLS = [
-  { key: "rag", label: "Kennisbank" },
   { key: "web_search", label: "Web zoeken" },
   { key: "deep_search", label: "Diep zoeken" },
   { key: "code_interpreter", label: "Code" },

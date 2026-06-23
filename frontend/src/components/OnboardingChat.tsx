@@ -35,8 +35,7 @@ const TOUR_ITEMS = [
   { icon: "🌐", title: "Web zoeken & Deep search", desc: "Actuele informatie ophalen via meerdere bronnen tegelijk." },
   { icon: "📁", title: "Projecten", desc: "Geef een project een eigen context en documenten zodat ik altijd de juiste achtergrond heb." },
   { icon: "🐍", title: "Code interpreter", desc: "Laat mij Python-code uitvoeren en bestanden genereren — Excel, PDF, grafieken." },
-  { icon: "🤖", title: "Eigen GPTs", desc: "Maak je eigen AI-assistent met aangepaste instructies en deel hem met collega's." },
-  { icon: "📚", title: "Kennisbank", desc: "Documenten uploaden die ik als bron gebruik bij jouw vragen." },
+  { icon: "🤖", title: "Eigen GPTs", desc: "Maak je eigen AI-assistent met aangepaste instructies en deel hem binnen je organisatie." },
 ];
 
 export default function OnboardingChat({ getToken, userName, onComplete }: Props) {
@@ -68,9 +67,9 @@ export default function OnboardingChat({ getToken, userName, onComplete }: Props
     if (initDone.current) return;
     initDone.current = true;
     setTimeout(() => addBot(
-      `Hoi bainder! Welkom bij **baind AI** — de interne AI-omgeving van baind.\n\n` +
+      `Welkom bij **Athena** — de AI-omgeving voor jouw organisatie.\n\n` +
       `Ik stel je een paar korte vragen zodat ik je beter kan helpen. Dit duurt minder dan een minuut.\n\n` +
-      `🔒 **Privacy:** De informatie die je invult wordt opgeslagen in baind's eigen database en als context meegestuurd naar AI-providers. ` +
+      `🔒 **Privacy:** De informatie die je invult wordt opgeslagen binnen jouw Athena-tenant en als context meegestuurd naar AI-providers. ` +
       `Deze gegevens worden **niet gebruikt door AI-providers** voor het trainen of verbeteren van hun modellen.`
     ), 300);
     setTimeout(() => setStep("name"), 1200);
@@ -80,7 +79,7 @@ export default function OnboardingChat({ getToken, userName, onComplete }: Props
     if (step === "name") {
       setTimeout(() => addBot("Hoe wil je dat ik je noem?"), 400);
     } else if (step === "field") {
-      setTimeout(() => addBot("Wat is je vakgebied of rol bij baind?"), 400);
+      setTimeout(() => addBot("Wat is je vakgebied of rol?"), 400);
     } else if (step === "preferences") {
       setTimeout(() => addBot("Hoe wil je dat ik antwoord geef?"), 400);
     } else if (step === "style") {
@@ -144,7 +143,7 @@ export default function OnboardingChat({ getToken, userName, onComplete }: Props
           <div key={i} className={`${s.row} ${b.role === "user" ? s.rowUser : s.rowBot}`}>
             {b.text === "__TOUR__" ? (
               <div className={s.tourCard}>
-                <div className={s.tourTitle}>Dit kun je met baind AI</div>
+                <div className={s.tourTitle}>Dit kun je met Athena</div>
                 {TOUR_ITEMS.map((item) => (
                   <div key={item.title} className={s.tourItem}>
                     <span className={s.tourIcon}>{item.icon}</span>

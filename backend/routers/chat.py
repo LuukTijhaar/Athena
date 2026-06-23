@@ -14,11 +14,9 @@ from litellm import acompletion
 from litellm.utils import completion_cost  # type: ignore[import-untyped]
 from services import code_runner, llm
 from services.db import get_pool
-from services.domains.knowledge import KnowledgeDomain
 from services.domains.web_research import WebResearchDomain
 from services.profiles import build_user_profile_context
 
-_knowledge = KnowledgeDomain()
 _web_research = WebResearchDomain()
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -44,31 +42,13 @@ PYTHON_TOOL = {
     },
 }
 
-KNOWLEDGE_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "search_kennisbank",
-        "description": (
-            "Doorzoek de interne kennisbank van bind voor documenten, projecten, "
-            "rapporten en interne informatie. Gebruik dit voor bind-specifieke vragen."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "De zoekopdracht"},
-            },
-            "required": ["query"],
-        },
-    },
-}
-
 WEB_TOOL = {
     "type": "function",
     "function": {
         "name": "web_search",
         "description": (
             "Zoek actuele informatie op het internet. Gebruik dit voor externe, "
-            "publieke informatie die niet in de interne kennisbank staat."
+            "publieke of actuele informatie."
         ),
         "parameters": {
             "type": "object",
@@ -84,16 +64,10 @@ WEB_TOOL = {
     },
 }
 
-AGENT_TOOLS = [KNOWLEDGE_TOOL, WEB_TOOL, PYTHON_TOOL]
+AGENT_TOOLS = [WEB_TOOL, PYTHON_TOOL]
 
 
 async def _execute_agent_tool(name: str, args: dict) -> str:
-    if name == "search_kennisbank":
-        results = await _knowledge.search(args.get("query", ""), limit=5)
-        if not results:
-            return "Geen resultaten gevonden in de kennisbank."
-        return "\n\n".join(f"[{r.source}]\n{r.content}" for r in results)
-
     if name == "web_search":
         query = args.get("query", "")
         if args.get("deep"):
@@ -119,10 +93,10 @@ async def _execute_agent_tool(name: str, args: dict) -> str:
     return f"Onbekende tool: {name}"
 
 
-SYSTEM_PROMPT = """Je bent de AI-assistent van bind (mens, omgeving, ingenieurs).
-Je helpt medewerkers met vragen over projecten, documenten en werkzaamheden.
+SYSTEM_PROMPT = """Je bent Athena, een multi-tenant AI-assistent voor organisaties.
+Je helpt gebruikers met vragen, projecten, documenten, workflows en werkzaamheden.
 Antwoord altijd in het Nederlands, tenzij de gebruiker een andere taal gebruikt.
-Wees bondig en to-the-point. Spreek collega's aan met 'je', 'jij' of bindiaan. Je heet bind ai.
+Wees bondig en to-the-point. Spreek gebruikers aan met 'je' of 'jij'. Je heet Athena.
 Als je de vraag niet weet, zeg dan dat je het niet weet en geef geen antwoord.
 
 ## Verheldering bij vage verzoeken
@@ -138,6 +112,9 @@ Gebruik dit bij verhelderende vragen of wanneer een snelle keuze het gesprek voo
 
 ## Webzoeken
 Als een gebruiker vraagt om iets op te zoeken of actuele informatie wil en er staan GEEN webresultaten in je context, wijs hen dan op de "Web zoeken"-toggle of "Deep search"-knop in de interface.
+
+## Interne kennis
+Athena heeft geen centrale kennisbank of vectorstore. Gebruik alleen expliciet meegestuurde projectcontext, bijlagen, gesprekshistorie, webresultaten en tools. Voor externe kennisbankfunctionaliteit kan een apart systeem zoals Consensus worden gebruikt.
 
 ## Code interpreter
 Als de code-interpreter actief is en je een bestand moet genereren (Excel, Word, PDF, grafiek etc.), gebruik dan altijd de run_python tool. Sla bestanden op met een beschrijvende naam zodat de gebruiker ze direct kan downloaden."""
@@ -201,12 +178,6 @@ async def _hydrate_result_pages(results: list[dict], limit: int) -> None:
             r["content"] = full_contents[r["url"]][:limit * 2000]
 
 
-def _add_rag_context(messages: list[Message], chunks) -> None:
-    if chunks:
-        context = "\n\n".join(f"[{c.source}]\n{c.content}" for c in chunks)
-        _insert_context(messages, f"Gebruik de onderstaande kennisbank-fragmenten als context:\n\n{context}")
-
-
 def _add_attachment_context(messages: list[Message], body: ChatRequest) -> None:
     if body.attachment_text:
         _insert_context(
@@ -227,12 +198,12 @@ def _apply_image_attachment(litellm_messages: list, body: ChatRequest) -> None:
             break
 
 
-async def _load_project_context(project_id: str, user_email: str) -> tuple[str | None, list[str]]:
+async def _load_project_context(project_id: str, user_email: str, tenant_id: str) -> tuple[str | None, list[str]]:
     pool = get_pool()
     pid = uuid.UUID(project_id)
     project = await pool.fetchrow(
-        "SELECT context_prompt FROM projects WHERE id=$1 AND user_email=$2",
-        pid, user_email,
+        "SELECT context_prompt FROM projects WHERE id=$1 AND tenant_id=$2 AND user_email=$3",
+        pid, tenant_id, user_email,
     )
     if not project:
         return None, []
@@ -243,18 +214,18 @@ async def _load_project_context(project_id: str, user_email: str) -> tuple[str |
     return project["context_prompt"], [f"[{r['filename']}]\n{r['content']}" for r in files]
 
 
-async def _resolve_system_and_model(body: ChatRequest) -> tuple[str, str, bool]:
+async def _resolve_system_and_model(body: ChatRequest, user: User) -> tuple[str, str, bool]:
     active_model = body.model
     if body.gpt_id:
-        gpt = await get_gpt_data(body.gpt_id)
+        gpt = await get_gpt_data(body.gpt_id, user.tenant_id, user.email)
         if gpt:
             system_text, active_model, is_agent = gpt
             return system_text, active_model, is_agent
     return SYSTEM_PROMPT, active_model, False
 
 
-async def _build_project_context_message(project_id: str, user_email: str) -> Message | None:
-    proj_prompt, proj_files = await _load_project_context(project_id, user_email)
+async def _build_project_context_message(project_id: str, user_email: str, tenant_id: str) -> Message | None:
+    proj_prompt, proj_files = await _load_project_context(project_id, user_email, tenant_id)
     parts: list[str] = []
     if proj_prompt and proj_prompt.strip():
         parts.append(proj_prompt.strip())
@@ -265,19 +236,19 @@ async def _build_project_context_message(project_id: str, user_email: str) -> Me
     return Message(role="system", content="\n\n".join(parts))
 
 
-async def _build_messages(body: ChatRequest, user_email: str, user_name: str = "") -> tuple[list, str, list[dict]]:
+async def _build_messages(body: ChatRequest, user: User) -> tuple[list, str, list[dict]]:
     """Shared message pipeline. Returns (litellm_messages, active_model, sources)."""
-    system_text, active_model, _ = await _resolve_system_and_model(body)
+    system_text, active_model, _ = await _resolve_system_and_model(body, user)
 
     messages: list = [Message(role="system", content=system_text)] + [m for m in body.messages if m.role != "image"]
     sources: list[dict] = []
 
-    user_profile = await build_user_profile_context(user_email, user_name)
+    user_profile = await build_user_profile_context(user.email, user.name, user.tenant_id)
     if user_profile:
         _insert_context(messages, user_profile)
 
     if body.project_id:
-        project_context = await _build_project_context_message(body.project_id, user_email)
+        project_context = await _build_project_context_message(body.project_id, user.email, user.tenant_id)
         if project_context:
             messages.insert(1, project_context)
 
@@ -357,10 +328,6 @@ async def _build_messages(body: ChatRequest, user_email: str, user_name: str = "
                 ),
             ))
 
-    if body.use_rag:
-        chunks = await _knowledge.search(raw_query, collection=body.rag_collection)
-        _add_rag_context(messages, chunks)
-
     _add_attachment_context(messages, body)
 
     litellm_messages = [m.model_dump() for m in messages]
@@ -372,13 +339,13 @@ async def _build_messages(body: ChatRequest, user_email: str, user_name: str = "
 
 @router.post("", response_model=ChatResponse)
 async def chat(body: ChatRequest, user: User = Depends(get_current_user)) -> ChatResponse:
-    litellm_messages, active_model, _ = await _build_messages(body, user.email, user.name)
+    litellm_messages, active_model, _ = await _build_messages(body, user)
     result = await llm.chat_completion(messages=litellm_messages, model=active_model, user_id=user.email)
 
     pool = get_pool()
     await pool.execute(
-        "INSERT INTO usage_logs (user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5)",
-        user.email, result.model, result.input_tokens, result.output_tokens, result.cost_usd,
+        "INSERT INTO usage_logs (tenant_id, user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5,$6)",
+        user.tenant_id, user.email, result.model, result.input_tokens, result.output_tokens, result.cost_usd,
     )
     return result
 
@@ -391,7 +358,7 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
 
     async def generate():
         # ── 1. Model & systeemprompt ───────────────────────────────────────────
-        system_text, active_model, is_agent = await _resolve_system_and_model(body)
+        system_text, active_model, is_agent = await _resolve_system_and_model(body, user)
 
         messages: list = [Message(role="system", content=system_text)] + [
             m for m in body.messages if m.role != "image"
@@ -399,14 +366,14 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
         sources: list[dict] = []
         raw_query = _latest_user_query(body.messages)
 
-        user_profile = await build_user_profile_context(user.email, user.name)
+        user_profile = await build_user_profile_context(user.email, user.name, user.tenant_id)
         if user_profile:
             _insert_context(messages, user_profile)
 
         # ── 2. Projectcontext ─────────────────────────────────────────────────
         if body.project_id:
             yield _status("Projectcontext laden...")
-            project_context = await _build_project_context_message(body.project_id, user.email)
+            project_context = await _build_project_context_message(body.project_id, user.email, user.tenant_id)
             if project_context:
                 messages.insert(1, project_context)
 
@@ -520,13 +487,7 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
                     content="Web zoeken is actief maar leverde geen resultaten op. Beantwoord op basis van je eigen kennis.",
                 ))
 
-        # ── 4. Kennisbank (RAG) ───────────────────────────────────────────────
-        if body.use_rag:
-            yield _status("Kennisbank doorzoeken...")
-            chunks = await _knowledge.search(raw_query, collection=body.rag_collection)
-            _add_rag_context(messages, chunks)
-
-        # ── 5. Bijlagen ───────────────────────────────────────────────────────
+        # ── 4. Bijlagen ───────────────────────────────────────────────────────
         _add_attachment_context(messages, body)
 
         # Code interpreter: voeg expliciete instructie toe zodat LLM de tool gebruikt
@@ -605,8 +566,8 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
                         agent_cost = 0.0
                     pool = get_pool()
                     await pool.execute(
-                        "INSERT INTO usage_logs (user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5)",
-                        user.email, active_model, total_input, total_output, agent_cost,
+                        "INSERT INTO usage_logs (tenant_id, user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5,$6)",
+                        user.tenant_id, user.email, active_model, total_input, total_output, agent_cost,
                     )
                     yield f"data: {json.dumps({'done': True, 'model': active_model, 'input_tokens': total_input, 'output_tokens': total_output, 'cost_usd': agent_cost, 'sources': [], 'files': []})}\n\n"
                     return
@@ -710,8 +671,8 @@ async def chat_stream(body: ChatRequest, user: User = Depends(get_current_user))
 
         pool = get_pool()
         await pool.execute(
-            "INSERT INTO usage_logs (user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5)",
-            user.email, final_model, input_tokens, output_tokens, cost_usd,
+            "INSERT INTO usage_logs (tenant_id, user_email, model, input_tokens, output_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5,$6)",
+            user.tenant_id, user.email, final_model, input_tokens, output_tokens, cost_usd,
         )
 
         yield f"data: {json.dumps({'done': True, 'model': final_model, 'input_tokens': input_tokens, 'output_tokens': output_tokens, 'cost_usd': cost_usd, 'sources': sources, 'files': generated_files})}\n\n"

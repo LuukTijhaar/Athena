@@ -4,7 +4,7 @@ Web-research domain — externe, publieke onderzoeksbronnen.
 Omvat: Tavily (web search + deep search), Consensus (wetenschappelijke literatuur),
 news API's, company research.
 
-Vertrouwensgrens: externe bronnen. Nooit intern bind-materiaal hier plaatsen.
+Vertrouwensgrens: externe bronnen. Nooit interne tenantdata hier plaatsen.
 Resultaten zijn publiek opvraagbaar; geen Azure AD-rechten vereist.
 
 TODO (MCP): later als 'web-research-mcp' publiceren.

@@ -55,11 +55,11 @@ async def my_usage(
                SUM(output_tokens)  AS output_tokens,
                SUM(cost_usd)       AS cost_usd
         FROM usage_logs
-        WHERE user_email=$1 AND created_at >= $2
+        WHERE tenant_id=$1 AND user_email=$2 AND created_at >= $3
         GROUP BY model
         ORDER BY cost_usd DESC
         """,
-        user.email, start,
+        user.tenant_id, user.email, start,
     )
 
     by_model = [

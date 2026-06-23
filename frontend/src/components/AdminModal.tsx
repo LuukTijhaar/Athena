@@ -54,7 +54,6 @@ const SETTING_LABELS: Record<string, { label: string; desc: string; type: "model
   query_model:          { label: "Zoekopdrachten genereren",   desc: "Model voor Tavily-zoekopdrachten formuleren (laag volume, goedkoop model volstaat).", type: "model" },
   clarification_model:  { label: "Verheldering beoordelen",   desc: "Model dat bepaalt of een vraag verduidelijking nodig heeft.", type: "model" },
   deep_search_results:  { label: "Zoekresultaten per query",  desc: "Aantal Tavily-resultaten per zoekopdracht (1–10). Meer = rijker maar trager en duurder.", type: "number" },
-  rag_chunk_count:      { label: "Kennisbank chunks",          desc: "Aantal tekststukken uit de kennisbank per vraag (1–20).", type: "number" },
   max_attachment_mb:    { label: "Max. bijlagegrootte (MB)",   desc: "Maximale bestandsgrootte voor bijlagen.", type: "number" },
 };
 
@@ -362,7 +361,7 @@ export default function AdminModal({ getToken, onClose, isAdmin }: Props) {
 
                   <div className={s.settingsSection}>
                     <div className={s.sectionTitle}>Prestatie & kosten</div>
-                    {(["deep_search_results", "rag_chunk_count", "max_attachment_mb"] as const).map((key) => {
+                    {(["deep_search_results", "max_attachment_mb"] as const).map((key) => {
                       const meta = SETTING_LABELS[key];
                       return (
                         <div key={key} className={s.settingRow}>
@@ -372,7 +371,7 @@ export default function AdminModal({ getToken, onClose, isAdmin }: Props) {
                           </div>
                           <input
                             type="number" className={s.numInput} min={1}
-                            max={key === "rag_chunk_count" ? 20 : key === "deep_search_results" ? 10 : 100}
+                            max={key === "deep_search_results" ? 10 : 100}
                             value={form[key] ?? adminSettings.defaults[key]}
                             onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                           />

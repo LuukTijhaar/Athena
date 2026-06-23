@@ -127,8 +127,12 @@ def _fill_docx_template(template_bytes: bytes, values: dict[str, str]) -> bytes:
 async def list_gpts(user: User = Depends(get_current_user)) -> list[GptOut]:
     pool = get_pool()
     rows = await pool.fetch(
-        "SELECT * FROM gpts WHERE is_shared=true OR creator_email=$1 ORDER BY created_at ASC",
-        user.email,
+        """
+        SELECT * FROM gpts
+        WHERE tenant_id=$1 AND (is_shared=true OR creator_email=$2)
+        ORDER BY created_at ASC
+        """,
+        user.tenant_id, user.email,
     )
     return [_row(r) for r in rows]
 
@@ -138,10 +142,10 @@ async def create_gpt(body: GptCreate, user: User = Depends(get_current_user)) ->
     pool = get_pool()
     row = await pool.fetchrow(
         """INSERT INTO gpts
-           (creator_email, name, description, instructions, model, color, is_shared, is_agent,
+           (tenant_id, creator_email, name, description, instructions, model, color, is_shared, is_agent,
             report_placeholders, report_template, report_template_name)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *""",
-        user.email, body.name.strip(), body.description, body.instructions.strip(),
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *""",
+        user.tenant_id, user.email, body.name.strip(), body.description, body.instructions.strip(),
         body.model, body.color, body.is_shared, body.is_agent,
         json.dumps([p.model_dump() for p in body.report_placeholders]),
         body.report_template,
@@ -154,7 +158,10 @@ async def create_gpt(body: GptCreate, user: User = Depends(get_current_user)) ->
 async def update_gpt(gpt_id: str, body: GptUpdate, user: User = Depends(get_current_user)) -> GptOut:
     pool = get_pool()
     gid = uuid.UUID(gpt_id)
-    existing = await pool.fetchrow("SELECT * FROM gpts WHERE id=$1 AND creator_email=$2", gid, user.email)
+    existing = await pool.fetchrow(
+        "SELECT * FROM gpts WHERE id=$1 AND tenant_id=$2 AND creator_email=$3",
+        gid, user.tenant_id, user.email,
+    )
     if not existing:
         raise HTTPException(404, "GPT niet gevonden of geen toegang")
 
@@ -177,7 +184,7 @@ async def update_gpt(gpt_id: str, body: GptUpdate, user: User = Depends(get_curr
             report_template      = $9,
             report_template_name = $10,
             updated_at           = now()
-           WHERE id=$11 RETURNING *""",
+           WHERE id=$11 AND tenant_id=$12 AND creator_email=$13 RETURNING *""",
         body.name.strip() if body.name else None,
         body.description,
         body.instructions.strip() if body.instructions else None,
@@ -186,6 +193,8 @@ async def update_gpt(gpt_id: str, body: GptUpdate, user: User = Depends(get_curr
         body.report_template,
         body.report_template_name,
         gid,
+        user.tenant_id,
+        user.email,
     )
     return _row(row)
 
@@ -194,8 +203,8 @@ async def update_gpt(gpt_id: str, body: GptUpdate, user: User = Depends(get_curr
 async def delete_gpt(gpt_id: str, user: User = Depends(get_current_user)) -> dict:
     pool = get_pool()
     result = await pool.execute(
-        "DELETE FROM gpts WHERE id=$1 AND creator_email=$2",
-        uuid.UUID(gpt_id), user.email,
+        "DELETE FROM gpts WHERE id=$1 AND tenant_id=$2 AND creator_email=$3",
+        uuid.UUID(gpt_id), user.tenant_id, user.email,
     )
     if result == "DELETE 0":
         raise HTTPException(404, "GPT niet gevonden of geen toegang")
@@ -210,8 +219,11 @@ async def export_report(
 ) -> dict:
     pool = get_pool()
     row = await pool.fetchrow(
-        "SELECT * FROM gpts WHERE id=$1 AND (is_shared=true OR creator_email=$2)",
-        uuid.UUID(gpt_id), user.email,
+        """
+        SELECT * FROM gpts
+        WHERE id=$1 AND tenant_id=$2 AND (is_shared=true OR creator_email=$3)
+        """,
+        uuid.UUID(gpt_id), user.tenant_id, user.email,
     )
     if not row:
         raise HTTPException(404, "GPT niet gevonden")
@@ -269,11 +281,16 @@ async def export_report(
     return {"docx_base64": result_b64, "filename": f"{stem}_ingevuld.docx"}
 
 
-async def get_gpt_data(gpt_id: str) -> tuple[str, str, bool] | None:
+async def get_gpt_data(gpt_id: str, tenant_id: str, user_email: str) -> tuple[str, str, bool] | None:
     """Returns (instructions, model, is_agent) for a GPT, or None if not found."""
     pool = get_pool()
     row = await pool.fetchrow(
-        "SELECT instructions, model, is_agent FROM gpts WHERE id=$1", uuid.UUID(gpt_id)
+        """
+        SELECT instructions, model, is_agent
+        FROM gpts
+        WHERE id=$1 AND tenant_id=$2 AND (is_shared=true OR creator_email=$3)
+        """,
+        uuid.UUID(gpt_id), tenant_id, user_email,
     )
     if not row:
         return None

@@ -1,5 +1,5 @@
 """
-Business-systems domain — interne bedrijfssystemen van bind.
+Business-systems domain — interne bedrijfssystemen van een Athena-tenant.
 
 Omvat: Simplicate (CRM, projecten, uren, offertes, facturen), toekomstige
 interne tools.
@@ -98,12 +98,12 @@ class BusinessSystemsDomain:
 #     Auth: API key (header) via SIMPLICATE_API_KEY + SIMPLICATE_API_SECRET env vars.
 #
 #     Scope-model:
-#       - Lees-rechten: alle collega's die de bind AI mogen gebruiken
+#       - Lees-rechten: alleen bevoegde gebruikers binnen de tenant
 #       - Schrijfrechten: alleen na human-approval + audit-log entry
 #
 #     Rate limiting: Simplicate hanteert 60 req/min; cache veelgevraagde data.
 #     """
-#     BASE_URL = "https://bind.simplicate.nl/api/v2"
+#     BASE_URL = "https://{organisatie}.simplicate.nl/api/v2"
 #
 #     async def search_projects(self, query: str) -> list[DomainResult]: ...
 #     async def get_project(self, project_id: str) -> DomainResult: ...

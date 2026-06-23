@@ -3,7 +3,6 @@ uvicorn[standard]==0.32.1
 pydantic==2.10.3
 pydantic-settings==2.6.1
 litellm>=1.56.2
-weaviate-client>=4.9.4
 msal==1.31.1
 httpx>=0.25.0
 python-jose[cryptography]==3.3.0

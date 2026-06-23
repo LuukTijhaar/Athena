@@ -1,5 +1,5 @@
 """
-Domain-tools — specialistische berekenings- en simulatietools voor bind.
+Domain-tools — specialistische berekenings- en simulatietools voor Athena.
 
 Omvat: PV*SOL (solar energie simulaties), solar calculators, energie-berekeningen,
 gebiedsontwikkeling-tools, specialistische outputformaten.

@@ -38,8 +38,6 @@ export interface Message {
 export interface ChatRequest {
   messages: Omit<Message, "attachmentName">[];
   model: string;
-  use_rag?: boolean;
-  rag_collection?: string;
   attachment_text?: string;
   attachment_name?: string;
   attachment_image?: string;  // base64
@@ -144,6 +142,7 @@ export interface WorkflowPayload {
 }
 
 export interface UserProfile {
+  tenant_id: string;
   user_email: string;
   display_name: string | null;
   field_of_work: string | null;

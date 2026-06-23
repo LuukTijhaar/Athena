@@ -4,32 +4,33 @@ from services.db import get_pool
 
 
 PROFILE_SELECT = """
-SELECT user_email, display_name, field_of_work, hobbies, preferences, writing_style, created_at, updated_at
+SELECT tenant_id, user_email, display_name, field_of_work, hobbies, preferences, writing_style, created_at, updated_at
 FROM user_profiles
-WHERE user_email=$1
+WHERE tenant_id=$1 AND user_email=$2
 """
 
 
-async def get_or_create_profile(user_email: str, fallback_name: str = "") -> dict:
+async def get_or_create_profile(user_email: str, fallback_name: str = "", tenant_id: str = "default") -> dict:
     pool = get_pool()
-    row = await pool.fetchrow(PROFILE_SELECT, user_email)
+    row = await pool.fetchrow(PROFILE_SELECT, tenant_id, user_email)
     if row:
         return dict(row)
 
     row = await pool.fetchrow(
         """
-        INSERT INTO user_profiles (user_email, display_name)
-        VALUES ($1, $2)
-        RETURNING user_email, display_name, field_of_work, hobbies, preferences, writing_style, created_at, updated_at
+        INSERT INTO user_profiles (tenant_id, user_email, display_name)
+        VALUES ($1, $2, $3)
+        RETURNING tenant_id, user_email, display_name, field_of_work, hobbies, preferences, writing_style, created_at, updated_at
         """,
+        tenant_id,
         user_email,
         fallback_name or user_email.split("@")[0],
     )
     return dict(row)
 
 
-async def update_profile(user_email: str, fallback_name: str, patch: dict) -> dict:
-    current = await get_or_create_profile(user_email, fallback_name)
+async def update_profile(user_email: str, fallback_name: str, tenant_id: str, patch: dict) -> dict:
+    current = await get_or_create_profile(user_email, fallback_name, tenant_id)
     values = {
         "display_name": patch.get("display_name", current.get("display_name")),
         "field_of_work": patch.get("field_of_work", current.get("field_of_work")),
@@ -41,15 +42,16 @@ async def update_profile(user_email: str, fallback_name: str, patch: dict) -> di
     row = await pool.fetchrow(
         """
         UPDATE user_profiles
-        SET display_name=$2,
-            field_of_work=$3,
-            hobbies=$4,
-            preferences=$5,
-            writing_style=$6,
+        SET display_name=$3,
+            field_of_work=$4,
+            hobbies=$5,
+            preferences=$6,
+            writing_style=$7,
             updated_at=now()
-        WHERE user_email=$1
-        RETURNING user_email, display_name, field_of_work, hobbies, preferences, writing_style, created_at, updated_at
+        WHERE tenant_id=$1 AND user_email=$2
+        RETURNING tenant_id, user_email, display_name, field_of_work, hobbies, preferences, writing_style, created_at, updated_at
         """,
+        tenant_id,
         user_email,
         values["display_name"],
         values["field_of_work"],
@@ -64,8 +66,8 @@ def _clean(value: str | None) -> str:
     return value.strip() if value and value.strip() else ""
 
 
-async def build_user_profile_context(user_email: str, fallback_name: str = "") -> str | None:
-    profile = await get_or_create_profile(user_email, fallback_name)
+async def build_user_profile_context(user_email: str, fallback_name: str = "", tenant_id: str = "default") -> str | None:
+    profile = await get_or_create_profile(user_email, fallback_name, tenant_id)
     parts: list[str] = []
 
     display_name = _clean(profile.get("display_name"))
